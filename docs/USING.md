@@ -4,7 +4,7 @@
 bun add @inixiative/integrations zod
 ```
 
-The package ships TypeScript source. Every file under `src/` holds one export and is importable by its path: `@inixiative/integrations/<path under src, without .ts>`. The root import gives the catalog list, the contract types and `ProviderError`.
+The package ships TypeScript source. Every file under `src/` holds one export and is importable by its path: `@inixiative/integrations/<path under src, without .ts>`. The root import gives the catalog list and the contract types. The client, the error and the request code come from `@inixiative/api-client`.
 
 ## Read the catalog
 
@@ -64,7 +64,7 @@ await fetchAllGithubPages(
 );
 ```
 
-- **Client:** `{ token, send? }`. `send` is any `fetch`-shaped function and defaults to `fetch`.
+- **Client:** `{ token, send?, logger? }`. `send` is any `fetch`-shaped function and defaults to `fetch`; `logger` receives a line per request.
 - **Input:** `{ path, method?, query?, body?, headers? }` for a raw request. `path` must stay under the provider's base URL.
 - **Options:** `keys` (replace any of the provider's pagination key names, usually `data`), `maxPages`, `maxRows`, `onCapped`, `onResponse`.
 
