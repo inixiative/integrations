@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
+import { ApiError } from '@inixiative/api-client';
 import { gitObjectIdSchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
 import type { ProviderContext } from '../../../../contracts';
-import { ProviderError } from '../../../../utils/providerError';
 import { githubTreeEntryModeSchema } from './githubTreeEntryModeSchema';
 import { githubTreeEntryTypeForMode } from './githubTreeEntryTypeForMode';
 import { githubTreeEntryTypeSchema } from './githubTreeEntryTypeSchema';
 
 export const readGithubObject = (data: unknown, context: ProviderContext, objectId: string) => {
   const identity = z.object({ sha: gitObjectIdSchema }).parse(data);
-  if (identity.sha !== objectId) throw new ProviderError('provider_invalid_response');
+  if (identity.sha !== objectId) throw new ApiError('provider_invalid_response');
   if (context.operation === 'commits.read')
     return z
       .object({ sha: gitObjectIdSchema, tree: z.object({ sha: gitObjectIdSchema }) })
@@ -55,7 +55,7 @@ export const readGithubObject = (data: unknown, context: ProviderContext, object
       })
       .parse(data);
     if (new Set(tree.tree.map((entry) => entry.path)).size !== tree.tree.length)
-      throw new ProviderError('provider_invalid_response');
+      throw new ApiError('provider_invalid_response');
     return tree;
   }
   const blob = z
@@ -80,6 +80,6 @@ export const readGithubObject = (data: unknown, context: ProviderContext, object
     bytes.length !== blob.size ||
     createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex') !== blob.sha
   )
-    throw new ProviderError('provider_invalid_response');
+    throw new ApiError('provider_invalid_response');
   return { sha: blob.sha, encoding: blob.encoding, size: blob.size, content: encoded };
 };

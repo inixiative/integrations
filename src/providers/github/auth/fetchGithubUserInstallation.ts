@@ -1,9 +1,9 @@
-import type { ProviderClient } from '../../../utils/providerClient';
+import type { ApiClient } from '@inixiative/api-client';
 import { iterateGithubPages } from '../iterateGithubPages';
 import { githubInstallationSchema } from './githubInstallationSchema';
 
 export const fetchGithubUserInstallation = async (
-  client: ProviderClient,
+  client: ApiClient,
   { installationId }: { installationId: string },
 ) => {
   const pages = iterateGithubPages(

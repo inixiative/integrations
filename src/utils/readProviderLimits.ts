@@ -1,8 +1,7 @@
+import { headerNumber, readRateLimit } from '@inixiative/api-client/http';
 import type { InferenceProtocol } from '../contracts';
-import { headerNumber } from './headerNumber';
 import type { ProviderReading } from './providerReading';
 import { providerReadingSchema } from './providerReadingSchema';
-import { readRateLimit } from './readRateLimit';
 
 const ANTHROPIC_WINDOWS = ['requests', 'tokens', 'input-tokens', 'output-tokens'] as const;
 const OPENAI_WINDOWS = ['requests', 'tokens'] as const;

@@ -1,3 +1,4 @@
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
 import {
   type CredentialSecret,
@@ -8,7 +9,6 @@ import {
 import { githubAppJwt } from '../providers/github/auth/githubAppJwt';
 import { githubPermissionScopes } from '../providers/github/auth/githubPermissionScopes';
 import { githubRequestHeaders } from '../providers/github/githubRequestHeaders';
-import { ProviderError } from '../utils/providerError';
 import type { CredentialClient } from './credentialClient';
 import { fetchRenewalResponse } from './fetchRenewalResponse';
 import type { RenewalRequest } from './renewalRequest';
@@ -22,7 +22,7 @@ const mintRequest = async (
 ): Promise<RenewalRequest> => {
   const subjectId = clientCredentials.subjectId;
   if (provider !== 'githubOrganization' || !subjectId || !client || !('privateKey' in client))
-    throw new ProviderError('renewal_unsupported', 409);
+    throw new ApiError('renewal_unsupported', 409);
   const headers = githubRequestHeaders(new Headers(), await githubAppJwt(client));
   headers.set('Content-Type', 'application/json');
   return {
@@ -40,14 +40,14 @@ const mintedSecret = (clientCredentials: ClientCredentials, data: Record<string,
       permissions: z.record(z.string(), z.string()).default({}),
     })
     .safeParse(data);
-  if (!minted.success) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (!minted.success) throw new ApiError('renewal_outcome_unknown', 409);
   const expiresIn = z
     .number()
     .int()
     .positive()
     .max(31536000)
     .safeParse(Math.floor((Date.parse(minted.data.expires_at) - Date.now()) / 1000));
-  if (!expiresIn.success) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (!expiresIn.success) throw new ApiError('renewal_outcome_unknown', 409);
   return {
     secret: credentialSecretSchema.parse({
       token: minted.data.token,

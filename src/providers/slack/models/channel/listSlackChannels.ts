@@ -1,10 +1,10 @@
+import type { ApiClient } from '@inixiative/api-client';
 import { z } from 'zod';
-import type { ProviderClient } from '../../../../utils/providerClient';
 import { fetchAllSlackPages } from '../../fetchAllSlackPages';
 
 const channelsSchema = z.array(z.object({ id: z.string().min(1), name: z.string().min(1) }));
 
-export const listSlackChannels = async (client: ProviderClient) => {
+export const listSlackChannels = async (client: ApiClient) => {
   let truncated = false;
   const channels = channelsSchema.parse(
     await fetchAllSlackPages(

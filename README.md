@@ -38,13 +38,13 @@ await fetchAllGithubPages(
 );
 ```
 
-- **Client:** `{ token, send? }`. `send` is any `fetch`, so a recording or stubbed fetch drops in.
+- **Client:** `{ token, send?, logger? }`. `send` is any `fetch`, so a recording or stubbed fetch drops in.
 - **Input:** `{ path, method?, query?, body?, headers? }`.
 - **Options:** pagination keys and caps.
 
 ## Pagination
 
-`src/utils/pagination/` reads page-numbered and cursor lists. A provider declares its strategy, its parameter names and where its responses keep the list (`githubPagination`, `slackPagination`, `linearPagination`); a call may replace any key in its options.
+`@inixiative/api-client/http/pagination` reads page-numbered and cursor lists, and `@inixiative/api-client/graphql` walks a GraphQL connection. A provider declares its strategy, its parameter names and where its responses keep the list (`githubPagination`, `slackPagination`, `linearPagination`); a call may replace any key in its options.
 
 ## License
 

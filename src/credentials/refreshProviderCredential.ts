@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
 import { findProvider } from '../catalog/findProvider';
 import { integrationFamilyDefinition } from '../catalog/integrationFamilyDefinition';
@@ -10,7 +11,6 @@ import {
   type Provider,
 } from '../contracts';
 import { jwtClaims } from '../utils/jwtClaims';
-import { ProviderError } from '../utils/providerError';
 import { CODEX_TOKEN_URL } from './codexTokenUrl';
 import type { CredentialClient } from './credentialClient';
 import { fetchRenewalResponse } from './fetchRenewalResponse';
@@ -20,7 +20,7 @@ import type { RenewalRequest } from './renewalRequest';
 
 const secondsUntilJwtExpiry = (token: string) => {
   const exp = z.number().int().positive().safeParse(jwtClaims(token)?.exp);
-  if (!exp.success) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (!exp.success) throw new ApiError('renewal_outcome_unknown', 409);
   return z
     .number()
     .int()
@@ -47,13 +47,12 @@ const refreshRequest = (
   secret: CredentialSecret,
   client?: OAuthClient,
 ): RenewalRequest => {
-  if (!secret.oauth) throw new ProviderError('renewal_unsupported', 409);
+  if (!secret.oauth) throw new ApiError('renewal_unsupported', 409);
   const { refreshToken, tenantId } = secret.oauth;
   const clientId = client?.clientId ?? secret.oauth.clientId;
   const clientSecret = client?.clientSecret ?? secret.oauth.clientSecret;
   const publicClient = provider === 'codex';
-  if (!clientId || (!clientSecret && !publicClient))
-    throw new ProviderError('renewal_unsupported', 409);
+  if (!clientId || (!clientSecret && !publicClient)) throw new ApiError('renewal_unsupported', 409);
   const fields = {
     grant_type: 'refresh_token',
     refresh_token: refreshToken,
@@ -122,7 +121,7 @@ const refreshRequest = (
         }),
       };
     default:
-      throw new ProviderError('renewal_unsupported', 409);
+      throw new ApiError('renewal_unsupported', 409);
   }
 };
 
@@ -132,7 +131,7 @@ const refreshedSecret = (
   data: Record<string, unknown>,
 ) => {
   if (data.error || (provider === 'slack' && data.ok !== true))
-    throw new ProviderError(
+    throw new ApiError(
       data.error === 'ratelimited' ? 'renewal_temporarily_unavailable' : 'renewal_rejected',
       data.error === 'ratelimited' ? 503 : 409,
     );
@@ -145,7 +144,7 @@ const refreshedSecret = (
       ...(typeof data.id_token === 'string' ? { idToken: data.id_token } : {}),
     },
   });
-  if (!refreshed.success) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (!refreshed.success) throw new ApiError('renewal_outcome_unknown', 409);
   if (
     [
       'slack',
@@ -159,14 +158,14 @@ const refreshedSecret = (
     ].includes(provider) &&
     !data.refresh_token
   )
-    throw new ProviderError('renewal_outcome_unknown', 409);
+    throw new ApiError('renewal_outcome_unknown', 409);
   const expiresIn =
     provider === 'notion' && data.expires_in === undefined
       ? null
       : provider === 'codex' && data.expires_in === undefined
         ? secondsUntilJwtExpiry(refreshed.data.token)
         : z.number().int().positive().max(31536000).safeParse(data.expires_in).data;
-  if (expiresIn === undefined) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (expiresIn === undefined) throw new ApiError('renewal_outcome_unknown', 409);
   return { secret: refreshed.data, expiresIn };
 };
 
@@ -188,7 +187,7 @@ export const refreshProviderCredential = async (
   try {
     return refreshedSecret(provider, secret, data);
   } catch (error) {
-    if (error instanceof ProviderError) throw error;
-    throw new ProviderError('renewal_outcome_unknown', 409);
+    if (error instanceof ApiError) throw error;
+    throw new ApiError('renewal_outcome_unknown', 409);
   }
 };

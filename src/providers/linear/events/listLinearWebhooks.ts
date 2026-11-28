@@ -1,5 +1,5 @@
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
-import { ProviderError } from '../../../utils/providerError';
 import { fetchAllLinearPages } from '../fetchAllLinearPages';
 import type { LinearClient } from '../linearClient';
 
@@ -27,7 +27,7 @@ export const listLinearWebhooks = async (client: LinearClient) => {
         connection: 'webhooks',
         maxPages: 40,
         onCapped: () => {
-          throw new ProviderError('provider_invalid_response');
+          throw new ApiError('provider_invalid_response');
         },
       },
     ),

@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ProviderError } from '../src/utils/providerError';
 import { readProviderLimits } from '../src/utils/readProviderLimits';
-import { readRateLimit } from '../src/utils/readRateLimit';
-import { sendProviderRequest } from '../src/utils/sendProviderRequest';
 
 const now = Date.parse('2026-10-08T12:00:00Z');
 
@@ -185,85 +182,5 @@ describe('readProviderLimits', () => {
         now,
       ),
     ).toBeNull();
-  });
-});
-
-describe('readRateLimit', () => {
-  test('a 429 is a rate limit, with or without a stated wait', () => {
-    expect(readRateLimit(new Headers({ 'retry-after': '30' }), 429, now)).toEqual({
-      rateLimited: true,
-      retryAfterMs: 30_000,
-    });
-    expect(readRateLimit(new Headers(), 429, now)).toEqual({
-      rateLimited: true,
-      retryAfterMs: null,
-    });
-  });
-
-  test("GitHub's primary limit, a 403 with nothing remaining, waits until its reset", () => {
-    expect(
-      readRateLimit(
-        new Headers({
-          'x-ratelimit-remaining': '0',
-          'x-ratelimit-reset': String((now + 120_000) / 1000),
-        }),
-        403,
-        now,
-      ),
-    ).toEqual({ rateLimited: true, retryAfterMs: 120_000 });
-  });
-
-  test('a 403 with a stated wait is a rate limit, and the stated wait wins over the reset', () => {
-    expect(
-      readRateLimit(
-        new Headers({
-          'retry-after': '60',
-          'x-ratelimit-remaining': '0',
-          'x-ratelimit-reset': String((now + 120_000) / 1000),
-        }),
-        403,
-        now,
-      ),
-    ).toEqual({ rateLimited: true, retryAfterMs: 60_000 });
-  });
-
-  test('a 403 with requests remaining, or no rate headers, is a refusal, not a rate limit', () => {
-    expect(readRateLimit(new Headers({ 'x-ratelimit-remaining': '12' }), 403, now)).toEqual({
-      rateLimited: false,
-      retryAfterMs: null,
-    });
-    expect(readRateLimit(new Headers(), 403, now).rateLimited).toBe(false);
-    expect(readRateLimit(new Headers({ 'retry-after': '30' }), 500, now).rateLimited).toBe(false);
-  });
-});
-
-describe('sendProviderRequest', () => {
-  const answering = (status: number, headers: Record<string, string>) => async () =>
-    new Response('{}', { status, headers });
-
-  const refusal = async (status: number, headers: Record<string, string> = {}) => {
-    const error = await sendProviderRequest(
-      answering(status, headers),
-      new Request('https://provider.test'),
-    ).catch((caught: unknown) => caught);
-    if (!(error instanceof ProviderError)) throw new Error('expected a ProviderError');
-    return error;
-  };
-
-  test('a rate limit carries the wait the provider asked for', async () => {
-    const limited = await refusal(429, { 'retry-after': '30' });
-    expect(limited.code).toBe('provider_rate_limited');
-    expect(limited.retryAfterMs).toBe(30_000);
-  });
-
-  test("GitHub's exhausted 403 is a rate limit, and a plain 403 is still access denied", async () => {
-    const reset = String(Math.ceil(Date.now() / 1000) + 600);
-    const exhausted = await refusal(403, {
-      'x-ratelimit-remaining': '0',
-      'x-ratelimit-reset': reset,
-    });
-    expect(exhausted.code).toBe('provider_rate_limited');
-    expect(exhausted.retryAfterMs).toBeGreaterThan(590_000);
-    expect((await refusal(403)).code).toBe('provider_access_denied');
   });
 });

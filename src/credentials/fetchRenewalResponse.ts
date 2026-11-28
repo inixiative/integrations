@@ -1,6 +1,6 @@
+import { ApiError } from '@inixiative/api-client';
+import { readApiJson } from '@inixiative/api-client/http';
 import { z } from 'zod';
-import { ProviderError } from '../utils/providerError';
-import { readProviderJson } from '../utils/readProviderJson';
 import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
 import type { RenewalRequest } from './renewalRequest';
 
@@ -20,22 +20,22 @@ export const fetchRenewalResponse = async (
       }),
     );
   } catch {
-    throw new ProviderError('renewal_outcome_unknown', 409);
+    throw new ApiError('renewal_outcome_unknown', 409);
   }
   if (response.status === 429 || response.status >= 500) {
     await response.body?.cancel();
-    throw new ProviderError('renewal_temporarily_unavailable', 503);
+    throw new ApiError('renewal_temporarily_unavailable', 503);
   }
   if (!response.ok) {
     await response.body?.cancel();
-    throw new ProviderError('renewal_rejected', 409);
+    throw new ApiError('renewal_rejected', 409);
   }
-  if (!response.body) throw new ProviderError('renewal_outcome_unknown', 409);
+  if (!response.body) throw new ApiError('renewal_outcome_unknown', 409);
   try {
     return z
       .record(z.string(), z.unknown())
-      .parse(await readProviderJson(response, { remainingBytes: 128 * 1024 }));
+      .parse(await readApiJson(response, { remainingBytes: 128 * 1024 }));
   } catch {
-    throw new ProviderError('renewal_outcome_unknown', 409);
+    throw new ApiError('renewal_outcome_unknown', 409);
   }
 };

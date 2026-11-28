@@ -1,3 +1,4 @@
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
 import { acceptedCredentialMethods } from '../catalog/acceptedCredentialMethods';
 import { isUncalledLeaf } from '../catalog/isUncalledLeaf';
@@ -7,7 +8,6 @@ import { credentialSecretSchema } from '../contracts';
 import { integrationConfigurationSchemas } from '../resources/integrationConfigurationSchemas';
 import { resourceExternalIdSchemas } from '../resources/resourceExternalIdSchemas';
 import { resourceMetadataSchemas } from '../resources/resourceMetadataSchemas';
-import { ProviderError } from '../utils/providerError';
 import { findOperationHandler } from './findOperationHandler';
 
 export const buildProviderRequest = (
@@ -17,10 +17,10 @@ export const buildProviderRequest = (
   const definition = providers.find((item) => item.key === context.provider);
   const operation = definition?.operations.find((item) => item.key === context.operation);
   if (!definition || !operation || operation.resourceKind !== context.resource.kind)
-    throw new ProviderError('unsupported_operation', 400);
-  if (isUncalledLeaf(operation.key)) throw new ProviderError('unsupported_integration', 400);
+    throw new ApiError('unsupported_operation', 400);
+  if (isUncalledLeaf(operation.key)) throw new ApiError('unsupported_integration', 400);
   if (!acceptedCredentialMethods(context.provider).includes(context.method))
-    throw new ProviderError('unsupported_authentication', 400);
+    throw new ApiError('unsupported_authentication', 400);
   const configuration = integrationConfigurationSchemas[definition.key].parse(
     context.configuration,
   );
@@ -34,7 +34,7 @@ export const buildProviderRequest = (
     Authorization: context.method === 'apiKey' ? secret.token : `Bearer ${secret.token}`,
   });
   const client = findOperationHandler(definition.key);
-  if (!client) throw new ProviderError('unsupported_integration', 400);
+  if (!client) throw new ApiError('unsupported_integration', 400);
   const { url, body } = client.request({
     context,
     configuration: configuration as Record<string, unknown>,

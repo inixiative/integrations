@@ -1,9 +1,9 @@
+import type { ApiSend } from '@inixiative/api-client';
+import { ApiError } from '@inixiative/api-client';
+import { readApiJson } from '@inixiative/api-client/http';
 import { z } from 'zod';
 import { integrationFamilyDefinition } from '../catalog/integrationFamilyDefinition';
 import type { IntegrationFamily, OAuthClient } from '../contracts';
-import { ProviderError } from '../utils/providerError';
-import type { ProviderSend } from '../utils/providerSend';
-import { readProviderJson } from '../utils/readProviderJson';
 
 const tokenResponseSchema = z.object({
   access_token: z.string().min(1).max(16000),
@@ -14,7 +14,7 @@ const tokenResponseSchema = z.object({
 });
 
 export const exchangeOauthCode = async (
-  { app, send = fetch }: { app: OAuthClient; send?: ProviderSend },
+  { app, send = fetch }: { app: OAuthClient; send?: ApiSend },
   input: {
     integrationFamily: IntegrationFamily;
     code: string;
@@ -47,16 +47,16 @@ export const exchangeOauthCode = async (
       }),
     );
   } catch {
-    throw new ProviderError('provider_unreachable', 502);
+    throw new ApiError('provider_unreachable', 502);
   }
   if (!response.ok) {
     await response.body?.cancel();
-    throw new ProviderError('code_exchange_failed', 502);
+    throw new ApiError('code_exchange_failed', 502);
   }
   const parsed = tokenResponseSchema.safeParse(
-    await readProviderJson(response, { remainingBytes: 128 * 1024 }).catch(() => null),
+    await readApiJson(response, { remainingBytes: 128 * 1024 }).catch(() => null),
   );
-  if (!parsed.success) throw new ProviderError('code_exchange_failed', 502);
+  if (!parsed.success) throw new ApiError('code_exchange_failed', 502);
   return {
     accessToken: parsed.data.access_token,
     refreshToken: parsed.data.refresh_token ?? null,

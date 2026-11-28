@@ -1,4 +1,4 @@
-import { ProviderError } from '../../../utils/providerError';
+import { ApiError } from '@inixiative/api-client';
 import { requestGithub } from '../requestGithub';
 import type { GithubAppClient } from './githubAppClient';
 import { githubClientForApp } from './githubClientForApp';
@@ -15,7 +15,7 @@ export const fetchGithubAppInstallation = async (
       }),
     );
   } catch (error) {
-    if (error instanceof ProviderError && error.code === 'provider_not_found') return null;
+    if (error instanceof ApiError && error.code === 'provider_not_found') return null;
     throw error;
   }
 };

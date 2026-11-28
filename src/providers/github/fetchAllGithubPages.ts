@@ -1,12 +1,12 @@
-import { fetchAllRequestPages } from '../../utils/pagination/fetchAllRequestPages';
-import type { ProviderPagesOptions } from '../../utils/pagination/providerPagesOptions';
-import type { ProviderClient } from '../../utils/providerClient';
-import type { ProviderRequestInput } from '../../utils/providerRequestInput';
+import type { ApiClient } from '@inixiative/api-client';
+import type { ApiRequestInput } from '@inixiative/api-client/http';
+import type { ApiPagesOptions } from '@inixiative/api-client/http/pagination';
+import { fetchAllRequestPages } from '@inixiative/api-client/http/pagination';
 import { githubPagination } from './githubPagination';
 import { requestGithub } from './requestGithub';
 
 export const fetchAllGithubPages = (
-  client: ProviderClient,
-  input: ProviderRequestInput,
-  options?: ProviderPagesOptions,
+  client: ApiClient,
+  input: ApiRequestInput,
+  options?: ApiPagesOptions,
 ) => fetchAllRequestPages(githubPagination, (page) => requestGithub(client, page), input, options);

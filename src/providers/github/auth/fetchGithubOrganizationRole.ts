@@ -1,12 +1,12 @@
+import type { ApiClient } from '@inixiative/api-client';
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
-import type { ProviderClient } from '../../../utils/providerClient';
-import { ProviderError } from '../../../utils/providerError';
 import { requestGithub } from '../requestGithub';
 
 const membershipSchema = z.object({ state: z.string(), role: z.string() });
 
 export const fetchGithubOrganizationRole = async (
-  client: ProviderClient,
+  client: ApiClient,
   { organizationLogin }: { organizationLogin: string },
 ) => {
   try {
@@ -18,7 +18,7 @@ export const fetchGithubOrganizationRole = async (
     return membership.state === 'active' ? membership.role : null;
   } catch (error) {
     if (
-      error instanceof ProviderError &&
+      error instanceof ApiError &&
       ['provider_not_found', 'provider_access_denied'].includes(error.code)
     )
       return null;

@@ -118,9 +118,10 @@ Each provider with events has a signature check and a normalizer under `provider
 
 ## Pagination readers on their own
 
+The readers live in `@inixiative/api-client`, which this package is built on.
+
 ```ts
-import { fetchAllByPage } from '@inixiative/integrations/utils/pagination/fetchAllByPage';
-import { fetchAllByCursor } from '@inixiative/integrations/utils/pagination/fetchAllByCursor';
+import { fetchAllByCursor, fetchAllByPage } from '@inixiative/api-client/http/pagination';
 
 await fetchAllByPage({
   keys: { page: 'page', pageSize: 'pageSize', data: 'data', totalPages: 'pagination.totalPages' },
@@ -137,4 +138,4 @@ await fetchAllByCursor({
 
 ## Errors
 
-A failure the caller should handle is a `ProviderError` (`@inixiative/integrations/utils/providerError`) whose message is a code: `provider_authentication_expired`, `provider_access_denied`, `provider_rate_limited`, `provider_invalid_response`, `provider_unreachable`, `unsupported_operation`, and the renewal codes `renewal_rejected`, `renewal_temporarily_unavailable`, `renewal_outcome_unknown`, `renewal_unsupported`.
+A failure the caller should handle is an `ApiError` (`@inixiative/api-client`) whose message is a code: `provider_authentication_expired`, `provider_access_denied`, `provider_rate_limited`, `provider_invalid_response`, `provider_unreachable`, `unsupported_operation`, and the renewal codes `renewal_rejected`, `renewal_temporarily_unavailable`, `renewal_outcome_unknown`, `renewal_unsupported`.

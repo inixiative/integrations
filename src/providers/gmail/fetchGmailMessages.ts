@@ -1,9 +1,7 @@
+import type { ApiClient } from '@inixiative/api-client';
+import { apiResponseLimit, readApiJson, sendApiRequest } from '@inixiative/api-client/http';
 import { z } from 'zod';
 import type { ProviderContext } from '../../contracts';
-import { providerResponseLimit } from '../../utils/providerResponseLimit';
-import type { ProviderSend } from '../../utils/providerSend';
-import { readProviderJson } from '../../utils/readProviderJson';
-import { sendProviderRequest } from '../../utils/sendProviderRequest';
 import { buildGmailMessageRequest } from './buildGmailMessageRequest';
 
 const gmailConcurrency = 10;
@@ -37,33 +35,28 @@ const projectMessage = (value: unknown) => {
 };
 
 export const fetchGmailMessages = async (
-  { send }: { send: ProviderSend },
+  client: Pick<ApiClient, 'send' | 'logger'>,
   { listRequest, context }: { listRequest: Request; context: ProviderContext },
 ) => {
-  const budget = { remainingBytes: providerResponseLimit };
+  const budget = { remainingBytes: apiResponseLimit };
   const list = listSchema.parse(
-    await readProviderJson(await sendProviderRequest(send, listRequest), budget),
+    await readApiJson(await sendApiRequest(client, listRequest), budget),
   );
   const ids = list.messages.slice(0, context.limit).map((item) => item.id);
   const batch = new AbortController();
   const signal = AbortSignal.any([listRequest.signal, batch.signal]);
   const fetchGmailMessage = async (id: string) => {
-    let deleted = false;
-    const response = await sendProviderRequest(
-      async (request) => {
-        const result = await send(request);
-        if (result.status !== 404) return result;
-        deleted = true;
-        await result.body?.cancel();
-        return Response.json(null);
-      },
+    const response = await sendApiRequest(
+      client,
       buildGmailMessageRequest(listRequest, id, signal),
+      // why: a message deleted between the list and the fetch is skipped, not a failure.
+      { readableStatuses: [404] },
     );
-    if (deleted) {
+    if (response.status === 404) {
       await response.body?.cancel();
       return [];
     }
-    return [projectMessage(await readProviderJson(response, budget))];
+    return [projectMessage(await readApiJson(response, budget))];
   };
   const messages: ReturnType<typeof projectMessage>[] = [];
   for (let start = 0; start < ids.length; start += gmailConcurrency)

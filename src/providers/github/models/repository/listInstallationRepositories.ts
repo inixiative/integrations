@@ -1,7 +1,7 @@
+import type { ApiClient } from '@inixiative/api-client';
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
 import { providerResourceLimit } from '../../../../contracts';
-import type { ProviderClient } from '../../../../utils/providerClient';
-import { ProviderError } from '../../../../utils/providerError';
 import { fetchAllGithubPages } from '../../fetchAllGithubPages';
 import { githubRepositoryName } from './githubRepositoryName';
 
@@ -10,7 +10,7 @@ const repositoriesSchema = z.array(
   z.object({ id: z.number().int().positive(), full_name: z.string() }),
 );
 
-export const listInstallationRepositories = async (client: ProviderClient) => {
+export const listInstallationRepositories = async (client: ApiClient) => {
   const repositories = repositoriesSchema.parse(
     await fetchAllGithubPages(
       client,
@@ -19,7 +19,7 @@ export const listInstallationRepositories = async (client: ProviderClient) => {
         keys: { data: 'repositories' },
         onResponse: (response) => {
           if (totalSchema.parse(response).total_count > providerResourceLimit)
-            throw new ProviderError('too_many_repositories', 409);
+            throw new ApiError('too_many_repositories', 409);
         },
       },
     ),

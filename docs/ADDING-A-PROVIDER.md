@@ -40,20 +40,20 @@ If the kind's identifier or metadata has its own shape, register it in `resource
 `request<Provider>.ts` is the only place that knows the base URL, the auth header and how the provider reports an error:
 
 ```ts
-export const requestSlack = async ({ token, send = fetch }: ProviderClient, input: ProviderRequestInput) => {
+export const requestSlack = async (client: ApiClient, input: ApiRequestInput) => {
   const headers = new Headers(input.headers);
-  headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Authorization', `Bearer ${client.token}`);
   const body = slackResultSchema.parse(
-    await requestProviderJson(send, providerRequest('https://slack.com/api/', input, headers)),
+    await requestApiJson(client, apiRequest('https://slack.com/api/', input, headers)),
   );
   if (!body.ok) throw slackProviderError(body.error);
   return body;
 };
 ```
 
-`providerRequest` builds the `Request` (15 s timeout, no redirects, JSON body, and a refusal of any path outside the base). `requestProviderJson` sends it, maps transport and status failures to `ProviderError`, and reads at most 1 MiB.
+`apiRequest` builds the `Request` (15 s timeout, no redirects, JSON body, and a refusal of any path outside the base). `requestApiJson` sends it through the client's `send`, logs it to the client's `logger`, maps transport and status failures to `ApiError`, and reads at most 1 MiB. Both come from `@inixiative/api-client/http`; pass the whole client, never `send` alone.
 
-Everything else in the provider calls this function. A provider whose request is not path-and-query declares its own input type (`LinearRequestInput`).
+Everything else in the provider calls this function. A GraphQL provider builds on `@inixiative/api-client/graphql` instead (`requestLinear`): `graphqlRequest` and `requestGraphql`, with its own reading of the provider's error codes passed as `errorCode`.
 
 ## 4. Pagination
 
@@ -64,7 +64,7 @@ export const githubPagination = {
   strategy: 'page',
   keys: { page: 'page', pageSize: 'per_page', data: '', total: 'total_count' },
   pageSize: 100,
-} satisfies ProviderPagination;
+} satisfies ApiPagination;
 ```
 
 - `strategy` is `page` or `cursor`.
@@ -74,7 +74,7 @@ export const githubPagination = {
 Then one thin walker:
 
 ```ts
-export const fetchAllGithubPages = (client: ProviderClient, input: ProviderRequestInput, options?: ProviderPagesOptions) =>
+export const fetchAllGithubPages = (client: ApiClient, input: ApiRequestInput, options?: ApiPagesOptions) =>
   fetchAllRequestPages(githubPagination, (page) => requestGithub(client, page), input, options);
 ```
 

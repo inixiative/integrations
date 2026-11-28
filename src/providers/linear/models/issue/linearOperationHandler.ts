@@ -1,6 +1,6 @@
+import { ApiError } from '@inixiative/api-client';
 import type { OperationHandler } from '../../../../operations/operationHandler';
 import { objectSchema } from '../../../../utils/objectSchema';
-import { ProviderError } from '../../../../utils/providerError';
 import { select } from '../../../../utils/select';
 
 export const linearOperationHandler: OperationHandler = {
@@ -17,7 +17,7 @@ export const linearOperationHandler: OperationHandler = {
   },
   parse: (body) => {
     const data = objectSchema.parse(body);
-    if (data.errors) throw new ProviderError('provider_failed');
+    if (data.errors) throw new ApiError('provider_failed');
     return select(objectSchema.parse(data.data).issue, [
       'id',
       'identifier',

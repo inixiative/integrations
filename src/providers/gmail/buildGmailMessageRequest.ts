@@ -1,4 +1,4 @@
-import { ProviderError } from '../../utils/providerError';
+import { ApiError } from '@inixiative/api-client';
 
 const gmailMessageIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -8,7 +8,7 @@ export const buildGmailMessageRequest = (
   signal: AbortSignal = listRequest.signal,
 ) => {
   if (typeof messageId !== 'string' || !gmailMessageIdPattern.test(messageId))
-    throw new ProviderError('provider_invalid_response');
+    throw new ApiError('provider_invalid_response');
   const url = new URL(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}`);
   url.searchParams.set('format', 'metadata');
   for (const header of ['From', 'To', 'Subject', 'Date'])

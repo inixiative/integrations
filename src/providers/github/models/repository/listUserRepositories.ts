@@ -1,7 +1,7 @@
+import type { ApiClient } from '@inixiative/api-client';
+import { ApiError } from '@inixiative/api-client';
 import { z } from 'zod';
 import { providerResourceLimit } from '../../../../contracts';
-import type { ProviderClient } from '../../../../utils/providerClient';
-import { ProviderError } from '../../../../utils/providerError';
 import { fetchAllGithubPages } from '../../fetchAllGithubPages';
 import { githubRepositoryName } from './githubRepositoryName';
 
@@ -11,7 +11,7 @@ const repositoriesSchema = z.array(
 );
 
 // why: a GitHub App user token reaches only repositories in the App's installations the user sees.
-export const listUserRepositories = async (client: ProviderClient) => {
+export const listUserRepositories = async (client: ApiClient) => {
   const installations = installationsSchema.parse(
     await fetchAllGithubPages(
       client,
@@ -30,7 +30,7 @@ export const listUserRepositories = async (client: ProviderClient) => {
     );
     for (const repository of repositories)
       listed.set(String(repository.id), githubRepositoryName(repository.full_name));
-    if (listed.size > providerResourceLimit) throw new ProviderError('too_many_repositories', 409);
+    if (listed.size > providerResourceLimit) throw new ApiError('too_many_repositories', 409);
   }
   return [...listed].map(([id, fullName]) => ({ id, fullName }));
 };

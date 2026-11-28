@@ -1,4 +1,4 @@
-import type { ProviderPagination } from '../../utils/pagination/providerPagination';
+import type { ApiPagination } from '@inixiative/api-client/http/pagination';
 
 export const slackPagination = {
   strategy: 'cursor',
@@ -9,4 +9,4 @@ export const slackPagination = {
     nextCursor: 'response_metadata.next_cursor',
   },
   pageSize: 200,
-} satisfies ProviderPagination;
+} satisfies ApiPagination;

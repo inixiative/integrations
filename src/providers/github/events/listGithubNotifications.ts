@@ -1,12 +1,9 @@
+import type { ApiClient } from '@inixiative/api-client';
 import { z } from 'zod';
-import type { ProviderClient } from '../../../utils/providerClient';
 import { fetchAllGithubPages } from '../fetchAllGithubPages';
 import { githubNotificationSchema } from './githubNotificationSchema';
 
-export const listGithubNotifications = async (
-  client: ProviderClient,
-  { since }: { since: Date },
-) => {
+export const listGithubNotifications = async (client: ApiClient, { since }: { since: Date }) => {
   let truncated = false;
   const notifications = z.array(githubNotificationSchema).parse(
     await fetchAllGithubPages(

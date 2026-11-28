@@ -1,12 +1,12 @@
-import { iterateRequestPages } from '../../utils/pagination/iterateRequestPages';
-import type { ProviderPagesOptions } from '../../utils/pagination/providerPagesOptions';
-import type { ProviderClient } from '../../utils/providerClient';
-import type { ProviderRequestInput } from '../../utils/providerRequestInput';
+import type { ApiClient } from '@inixiative/api-client';
+import type { ApiRequestInput } from '@inixiative/api-client/http';
+import type { ApiPagesOptions } from '@inixiative/api-client/http/pagination';
+import { iterateRequestPages } from '@inixiative/api-client/http/pagination';
 import { githubPagination } from './githubPagination';
 import { requestGithub } from './requestGithub';
 
 export const iterateGithubPages = (
-  client: ProviderClient,
-  input: ProviderRequestInput,
-  options?: ProviderPagesOptions,
+  client: ApiClient,
+  input: ApiRequestInput,
+  options?: ApiPagesOptions,
 ) => iterateRequestPages(githubPagination, (page) => requestGithub(client, page), input, options);
