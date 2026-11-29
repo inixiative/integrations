@@ -6,54 +6,65 @@ Start from the provider's own API documentation, and write down its models first
 
 1. Add the key to `providerSchema` in `src/contracts.ts`. The compiler now points at every exhaustive record that needs an entry.
 2. Add `src/providers/<provider>/<provider>Provider.ts` exporting a `ProviderDefinition`, and list it in `src/catalog/providers.ts`. The catalog's order is the order consumers render.
-3. Add an entry to `operationHandlers` (`src/operations/operationHandlers.ts`): a handler, or `null` when nothing reaches the provider through the generic operation path.
+3. Add an entry to `providerOperations` (`src/operations/providerOperations.ts`): the provider's `<provider>Operations`, or `{}` when this package calls none of its catalog operations.
 
 If the provider shares one consent with others from the same vendor, name its family (`integrationFamily: 'atlassian'`) and list `integrationFamily` in its `authMethods` when it can authenticate through that family. A new family goes in `integrationFamilySchema` and `catalog/integrationFamilies.ts`, as `src/integrationFamilies/<family>IntegrationFamily.ts` with the family's own `authMethods` and OAuth endpoints. A family is never a provider.
 
-An operation is `{ key, name, resourceKind, requiredScopes }`. Events are operations whose key starts `events.`. For several operations on one kind with the same scopes, use `declaredOperations(names, resourceKind, requiredScopes)`.
+A catalog entry is `{ key, name, resourceKind, requiredScopes }`. For an operation this package calls, it is generated: the definition lists `...catalogOperations(<provider>Operations)`. Events (keys starting `events.`) and leaves reached elsewhere (our own apps' operations, inference, subscriptions) stay declared, with `declaredOperations(names, resourceKind, requiredScopes)` for several on one kind.
 
 For our own apps (Archive, Foundry, Chorus), operation names and kinds come from `@inixiative/signet/contracts`.
 
 ## 2. Give each model a folder
 
-`src/providers/<provider>/models/<model>/` holds one resource kind. When a provider has more than one kind, or several definitions share a kind (GitHub's organization and user providers both act on repositories), describe the model once as a `ProviderModel` and compose definitions from it:
+`src/providers/<provider>/models/<model>/` holds one resource kind: its model object (events, schemas) and its operations. When several definitions share a kind (GitHub's organization and user providers both act on repositories), describe the model once as a `ProviderModel`:
 
 ```ts
 export const githubRepository = {
   kind: repositoryResourceKind,
   externalIdSchema: githubRepositoryIdSchema,
   metadataSchema: githubRepositoryMetadataSchema,
-  operations: declaredOperations(githubOperationNames, repositoryResourceKind, ['contents:read']),
   events: [...],
   externalIdOfEvent: githubEventRepositoryId,
 } satisfies ProviderModel;
 ```
 
-```ts
-operations: [...githubRepository.operations, ...githubRepository.events],
-```
-
 If the kind's identifier or metadata has its own shape, register it in `resourceExternalIdSchemas` and `resourceMetadataSchemas`.
 
-## 3. One request function
+## 3. One operation per request
 
-`request<Provider>.ts` is the only place that knows the base URL, the auth header and how the provider reports an error:
+Each request the provider answers is one operation, in its own file beside its model:
 
 ```ts
-export const requestSlack = async (client: ApiClient, input: ApiRequestInput) => {
-  const headers = new Headers(input.headers);
-  headers.set('Authorization', `Bearer ${client.token}`);
-  const body = slackResultSchema.parse(
-    await requestApiJson(client, apiRequest('https://slack.com/api/', input, headers)),
-  );
-  if (!body.ok) throw slackProviderError(body.error);
-  return body;
-};
+export const fetchSlackChannelMessages = makeApiOperation({
+  key: 'messages.read',
+  idempotent: true,
+  response: 'json',
+  meta: {
+    name: 'Read channel messages',
+    resourceKind: slackChannel.kind,
+    requiredScopes: ['channels:history or groups:history'],
+  },
+  input: providerOperationInputSchema('slack', slackChannel.kind),
+  toRequest: ({ resource, limit }) => ({
+    path: 'conversations.history',
+    query: { channel: resource.externalId, limit: Math.min(limit, 15) },
+  }),
+  parse: ({ body }) => {
+    const data = readSlackBody(body);
+    return { messages: z.array(z.unknown()).parse(data.messages), hasMore: data.has_more === true };
+  },
+});
 ```
 
-`apiRequest` builds the `Request` (15 s timeout, no redirects, JSON body, and a refusal of any path outside the base). `requestApiJson` sends it through the client's `send`, logs it to the client's `logger`, maps transport and status failures to `ApiError`, and reads at most 1 MiB. Both come from `@inixiative/api-client/http`; pass the whole client, never `send` alone.
+- **`key`** is the catalog key; for our own apps it comes from `@inixiative/signet/contracts` (`githubOperationSchema.enum['commits.read']`).
+- **`meta`** is the catalog entry's `name`, `resourceKind` and `requiredScopes`. Only a catalog operation has `meta`; an operation for auth, webhooks or a page of a list leaves it out and stays out of `<provider>Operations`.
+- **`input`** for a catalog operation is `providerOperationInputSchema(provider, kind, inputSchema?)`: the stored resource, the configuration and the limit, each checked by the provider's schemas, and the operation's own input. Build the path from those (`params` fill `:name` segments, encoded), never from a raw id.
+- **`toRequest`** names a path relative to the provider's `apiBaseUrl` and any header the provider requires besides auth. Never set `Authorization`: the client's `auth` does.
+- **`parse`** sees `{ status, headers, body }` and the parsed input. Return only the fields the package promises; a provider's own error shape inside a 200 (Slack's `ok: false`) is thrown here as an `ApiError`. A status the operation reads itself (GitHub's 404 as "none") goes in `readableStatuses`.
+- **A batch** is `makeApiBatchOperation`: merged over a query or body key, or `multipart` (Gmail's `messages.readBatch`). Each item is one resource's input, and the answer is `{ item, status, data? }` per item.
+- A GraphQL provider declares `response: 'graphql'` and its own `errorCode` (`linearGraphqlErrorCode`).
 
-Everything else in the provider calls this function. A GraphQL provider builds on `@inixiative/api-client/graphql` instead (`requestLinear`): `graphqlRequest` and `requestGraphql`, with its own reading of the provider's error codes passed as `errorCode`.
+List the catalog operations in `<provider>Operations.ts` with `defineApiOperations`, and set `apiBaseUrl` on the definition.
 
 ## 4. Pagination
 
@@ -71,19 +82,13 @@ export const githubPagination = {
 - `keys` maps the reader's names to the provider's: request parameter names, and dotted paths into the response. `data: ''` means the response is the list.
 - `pageSize` is the default sent when a call names none.
 
-Then one thin walker:
+A list is one page operation whose input takes the page keys (`query: pageQuerySchema(githubPagination)`), and a service in `services/` that walks it with api-client's walkers:
 
 ```ts
-export const fetchAllGithubPages = (client: ApiClient, input: ApiRequestInput, options?: ApiPagesOptions) =>
-  fetchAllRequestPages(githubPagination, (page) => requestGithub(client, page), input, options);
-```
-
-A list call passes the request as input, a different page size in the query, and anything else in options:
-
-```ts
-await fetchAllSlackPages(
-  client,
-  { path: 'users.conversations', query: { types: 'public_channel,private_channel' } },
+await fetchAllRequestPages(
+  slackPagination,
+  (page) => listSlackUserConversations(client, page, options),
+  { path: 'users.conversations' },
   { keys: { data: 'channels' }, maxPages: 20, onCapped: () => { truncated = true; } },
 );
 ```
@@ -98,10 +103,10 @@ Validate the items after the walk with a Zod array schema.
 
 ## 5. Auth and events
 
-- `auth/`: the caller's identity (`fetch<Provider>Identity`), authorize or install URLs, and anything that mints a token.
-- `events/`: `verify<Provider>Signature` over the raw bytes in constant time (`matchesHmacSha256`), `normalize<Provider>Event` returning a `ProviderEvent`, and calls that manage the provider's webhooks.
+- `auth/`: the caller's identity (`fetch<Provider>Identity`), authorize or install URLs, and the operations that mint a token. An auth header the provider needs for an API key goes in `credentialAuth`, never in an operation.
+- `events/`: `verify<Provider>Signature` over the raw bytes in constant time (`matchesHmacSha256`), `normalize<Provider>Event` returning a `ProviderEvent`, and the operations that manage the provider's webhooks.
 
-If a credential renews, add its case to `refreshProviderCredential` or `mintProviderCredential`.
+If a credential renews, add its case to `refreshProviderCredential` (a token endpoint through `requestOauthToken`) or `mintProviderCredential`.
 
 ## 6. Tests
 
@@ -109,9 +114,10 @@ One test file per concern under `tests/`, driving the real functions with a `sen
 
 ## Checklist
 
-- [ ] Key in `providerSchema`, definition listed in `catalog/providers.ts`, entry in `operationHandlers`
-- [ ] One `request<Provider>` and, if it lists anything, one pagination config and walker
-- [ ] Every call is `(client, input, options?)`; no positional `send`
+- [ ] Key in `providerSchema`, definition listed in `catalog/providers.ts`, entry in `providerOperations`
+- [ ] One operation per request, catalog ones with `meta` in `<provider>Operations`; `apiBaseUrl` on the definition
+- [ ] If it lists anything, one pagination config, one page operation and a service that walks it
+- [ ] No hand-built `Authorization` header; `credentialAuth` covers the provider's credential methods
 - [ ] One export per file, no comments, no product names
 - [ ] Tests stub `send`; `bun run check:all` passes
 - [ ] The PR says what changed in the serialized catalog

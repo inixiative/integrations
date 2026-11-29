@@ -24,27 +24,35 @@ operationLeaves('githubOrganization', 'repository');
 
 ## Shape
 
-Each provider has a folder under `src/providers/`, with `auth/`, `events/` and `models/<model>/` inside it where it has that code, and a `<provider>Provider.ts` definition that `src/catalog/providers.ts` lists.
+Each provider has a folder under `src/providers/`, with `auth/`, `events/`, `models/<model>/` and `services/` inside it where it has that code, a `<provider>Operations.ts` of its catalog operations and a `<provider>Provider.ts` definition that `src/catalog/providers.ts` lists. The definition's `operations` are generated from the operations.
 
-A call that reaches a provider takes the client first, then the request, then anything that is not part of the request:
+Every call is an atomic operation from `@inixiative/api-client`, called `(client, input, options?)`:
 
 ```ts
-import { fetchAllGithubPages } from '@inixiative/integrations/providers/github/fetchAllGithubPages';
+import { findProvider } from '@inixiative/integrations/catalog/findProvider';
+import { credentialAuth } from '@inixiative/integrations/credentials/credentialAuth';
+import { providerOperationOrThrow } from '@inixiative/integrations/operations/providerOperationOrThrow';
 
-await fetchAllGithubPages(
-  { token, send },
-  { path: '/notifications', query: { since, per_page: 50 } },
-  { maxPages: 10 },
-);
+const client = {
+  baseUrl: findProvider('slack')?.apiBaseUrl ?? '',
+  auth: credentialAuth({ provider: 'slack', method: 'bearer', token: async () => secret.token }),
+  send,
+};
+await providerOperationOrThrow('slack', 'messages.read')(client, {
+  resource: { kind: 'channel', externalId: 'C123', metadata: {} },
+  configuration: {},
+  limit: 15,
+  input: {},
+});
 ```
 
-- **Client:** `{ token, send?, logger? }`. `send` is any `fetch`, so a recording or stubbed fetch drops in.
-- **Input:** `{ path, method?, query?, body?, headers? }`.
-- **Options:** pagination keys and caps.
+- **Client:** `{ baseUrl, auth?, send? }`. `send` is any `fetch`, so a recording or stubbed fetch drops in.
+- **Input:** a catalog operation takes the stored resource, the integration's configuration, a limit and the operation's own input.
+- **Options:** `auth`, `logger`, `retry`, `signal`, `timeoutMs`.
 
 ## Pagination
 
-`@inixiative/api-client/http/pagination` reads page-numbered and cursor lists, and `@inixiative/api-client/graphql` walks a GraphQL connection. A provider declares its strategy, its parameter names and where its responses keep the list (`githubPagination`, `slackPagination`, `linearPagination`); a call may replace any key in its options.
+`@inixiative/api-client/http/pagination` reads page-numbered and cursor lists, and `@inixiative/api-client/graphql` walks a GraphQL connection. A provider declares its strategy, its parameter names and where its responses keep the list (`githubPagination`, `slackPagination`, `linearPagination`); a service walks a list by calling one list operation per page.
 
 ## License
 
