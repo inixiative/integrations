@@ -1,1 +1,1 @@
-export const PROVIDER_EXCHANGE_TIMEOUT_MS = 15_000;
+export const providerExchangeTimeoutMs = 15_000;

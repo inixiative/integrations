@@ -13,7 +13,7 @@ export const fetchGmailMessage = makeApiOperation({
     resourceKind: gmailMessageKind,
     requiredScopes: ['https://www.googleapis.com/auth/gmail.readonly'],
   },
-  input: providerOperationInputSchema('gmail', gmailMessageKind),
+  input: providerOperationInputSchema(['gmail'], gmailMessageKind),
   toRequest: ({ resource }) => gmailMessageRequest(resource.externalId),
   parse: ({ body }) => readGmailMessage(body),
 });

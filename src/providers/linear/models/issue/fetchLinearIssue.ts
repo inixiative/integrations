@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 import { linearGraphqlErrorCode } from '../../linearGraphqlErrorCode';
@@ -12,8 +13,9 @@ export const fetchLinearIssue = makeApiOperation({
   response: 'graphql',
   errorCode: linearGraphqlErrorCode,
   meta: { name: 'Read an issue', resourceKind: kind, requiredScopes: ['read'] },
-  input: providerOperationInputSchema('linear', kind),
+  input: providerOperationInputSchema(['linear'], kind),
   toRequest: ({ resource }) => ({
+    headers: acceptJsonHeaders,
     query:
       'query OwnerIssue($id: String!) { issue(id: $id) { id identifier title description url state { name } } }',
     variables: { id: resource.externalId },

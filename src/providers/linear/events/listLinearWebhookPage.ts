@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJsonHeaders } from '../../../utils/acceptJsonHeaders';
 import { linearGraphqlErrorCode } from '../linearGraphqlErrorCode';
 
 export const listLinearWebhookPage = makeApiOperation({
@@ -13,6 +14,7 @@ export const listLinearWebhookPage = makeApiOperation({
       .optional(),
   }),
   toRequest: ({ variables = {} }) => ({
+    headers: acceptJsonHeaders,
     query:
       'query Webhooks($first: Int, $after: String) { webhooks(first: $first, after: $after) { pageInfo { hasNextPage endCursor } nodes { id url allPublicTeams enabled secret resourceTypes team { id } } } }',
     variables,

@@ -20,7 +20,7 @@ import { jwtClaims } from '../utils/jwtClaims';
 import { CODEX_TOKEN_URL } from './codexTokenUrl';
 import type { CredentialClient } from './credentialClient';
 import { mintProviderCredential } from './mintProviderCredential';
-import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
+import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
 import { renewalError } from './renewalError';
 import type { RenewalOwner } from './renewalOwner';
 import { requestOauthToken } from './requestOauthToken';
@@ -177,7 +177,7 @@ export const refreshProviderCredential = async (
     );
   const { tokenUrl, auth, ...request } = refreshRequest(provider, secret, client.app);
   const data = await requestOauthToken({ baseUrl: tokenUrl, auth, send: client.send }, request, {
-    timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS,
+    timeoutMs: providerExchangeTimeoutMs,
     ...options,
   }).catch((error: unknown) => {
     throw renewalError(error);

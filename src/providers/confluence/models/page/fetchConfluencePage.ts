@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 
@@ -10,9 +11,10 @@ export const fetchConfluencePage = makeApiOperation({
   idempotent: true,
   response: 'json',
   meta: { name: 'Read a page', resourceKind: kind, requiredScopes: ['read:page:confluence'] },
-  input: providerOperationInputSchema('confluence', kind),
+  input: providerOperationInputSchema(['confluence'], kind),
   toRequest: ({ resource, configuration }) => ({
     path: ':cloudId/wiki/api/v2/pages/:pageId',
+    headers: acceptJsonHeaders,
     params: { cloudId: configuration.cloudId, pageId: resource.externalId },
     query: { 'body-format': 'storage' },
   }),

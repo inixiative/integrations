@@ -4,13 +4,9 @@ import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMeth
 import { findProvider } from '../src/catalog/findProvider';
 import { isUncalledLeaf } from '../src/catalog/isUncalledLeaf';
 import { providers } from '../src/catalog/providers';
-import {
-  type CredentialMethod,
-  type Provider,
-  type ProviderOperationInput,
-  providerDefinitionSchema,
-} from '../src/contracts';
+import { type CredentialMethod, type Provider, providerDefinitionSchema } from '../src/contracts';
 import { credentialAuth } from '../src/credentials/credentialAuth';
+import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
 import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 import { providerOperations } from '../src/operations/providerOperations';
 
@@ -223,6 +219,22 @@ describe('integration transports', () => {
       ),
     ).rejects.toThrow('invalid_request');
     expect(requests).toHaveLength(0);
+  });
+  it('refuses a credential method the provider does not accept', () => {
+    for (const [provider, method] of [
+      ['discord', 'bearer'],
+      ['slack', 'apiKey'],
+      ['githubOrganization', 'bearer'],
+    ] as const)
+      expect(() => credentialAuth({ provider, method, token: async () => 'token' })).toThrow(
+        'unsupported_authentication',
+      );
+  });
+  it('ignores input an operation without one is handed, as before', async () => {
+    const { requests, send } = recording(() => Response.json({ id: 'f' }));
+    await call('drive', 'files.read', { ...envelope('drive'), input: { objectId: 'x' } }, send);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.headers.get('accept')).toBe('application/json');
   });
   it('uses variables for Linear IDs and keeps API-key authentication provider-specific', async () => {
     const { requests, send } = recording(() =>

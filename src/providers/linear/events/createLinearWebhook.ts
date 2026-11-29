@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJsonHeaders } from '../../../utils/acceptJsonHeaders';
 import { linearGraphqlErrorCode } from '../linearGraphqlErrorCode';
 
 const createdSchema = z.object({
@@ -21,6 +22,7 @@ export const createLinearWebhook = makeApiOperation({
     teamId: z.string().optional(),
   }),
   toRequest: ({ url, secret, label, teamId }) => ({
+    headers: acceptJsonHeaders,
     query:
       'mutation WebhookCreate($input: WebhookCreateInput!) { webhookCreate(input: $input) { success webhook { id } } }',
     variables: {

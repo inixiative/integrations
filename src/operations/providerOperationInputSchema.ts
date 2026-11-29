@@ -4,17 +4,26 @@ import { integrationConfigurationSchemas } from '../resources/integrationConfigu
 import { resourceExternalIdSchemas } from '../resources/resourceExternalIdSchemas';
 import { resourceMetadataSchemas } from '../resources/resourceMetadataSchemas';
 
-const noInput = z.strictObject({});
+const noInput = z.object({});
 
 export const providerOperationInputSchema = <
   P extends Provider,
   Input extends z.ZodType = typeof noInput,
 >(
-  provider: P,
+  providers: readonly [P, ...P[]],
   kind: string,
   input?: Input,
-) =>
-  z.object({
+) => {
+  const [provider] = providers;
+  // why: one operation serves several providers only when they read its resource the same way.
+  const isShared = providers.every(
+    (each) =>
+      resourceExternalIdSchemas[each] === resourceExternalIdSchemas[provider] &&
+      resourceMetadataSchemas[each] === resourceMetadataSchemas[provider] &&
+      integrationConfigurationSchemas[each] === integrationConfigurationSchemas[provider],
+  );
+  if (!isShared) throw new Error(`${providers.join(', ')} read a ${kind} differently`);
+  return z.object({
     resource: z.object({
       kind: z.literal(kind),
       externalId: resourceExternalIdSchemas[provider],
@@ -24,3 +33,4 @@ export const providerOperationInputSchema = <
     limit: z.number().int().min(1).max(50),
     input: (input ?? noInput) as Input,
   });
+};

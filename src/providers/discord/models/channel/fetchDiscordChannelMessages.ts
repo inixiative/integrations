@@ -1,6 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { select } from '../../../../utils/select';
 import { discordChannelKind } from './discordChannelKind';
 
@@ -13,9 +14,10 @@ export const fetchDiscordChannelMessages = makeApiOperation({
     resourceKind: discordChannelKind,
     requiredScopes: ['VIEW_CHANNEL and READ_MESSAGE_HISTORY'],
   },
-  input: providerOperationInputSchema('discord', discordChannelKind),
+  input: providerOperationInputSchema(['discord'], discordChannelKind),
   toRequest: ({ resource, limit }) => ({
     path: 'channels/:channelId/messages',
+    headers: acceptJsonHeaders,
     params: { channelId: resource.externalId },
     query: { limit },
   }),

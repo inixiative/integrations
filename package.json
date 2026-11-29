@@ -30,7 +30,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@inixiative/api-client": "^0.2.3",
+    "@inixiative/api-client": "^0.2.4",
     "@inixiative/signet": "^0.29.0",
     "jose": "^6.2.3"
   },

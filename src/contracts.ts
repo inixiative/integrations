@@ -1,5 +1,3 @@
-import type { ApiClient } from '@inixiative/api-client';
-import type { AnyApiOperation, ApiOperationOptions } from '@inixiative/api-client/operation';
 import { type IntegrationEvent, operationKeySchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
 
@@ -117,28 +115,4 @@ export type ProviderDefinition = z.infer<typeof providerDefinitionSchema> & {
   eventResourceExternalId?: (event: Pick<IntegrationEvent, 'scope' | 'payload'>) => string | null;
   syncedResourceKinds?: string[];
   holderHandleKinds?: string[];
-};
-export type CatalogOperationMeta = Omit<z.infer<typeof catalogOperationSchema>, 'key'>;
-export type ProviderOperationInput = {
-  resource: { kind: string; externalId: string; metadata: unknown };
-  configuration: unknown;
-  limit: number;
-  input: Record<string, unknown>;
-};
-export type ProviderOperations = Record<
-  string,
-  AnyApiOperation & { readonly definition: { meta?: CatalogOperationMeta } }
->;
-export type ProviderOperation = {
-  (
-    client: ApiClient,
-    input: ProviderOperationInput | ProviderOperationInput[],
-    options?: ApiOperationOptions,
-  ): Promise<unknown>;
-  readonly definition: {
-    key: string;
-    idempotent: boolean;
-    meta?: CatalogOperationMeta;
-    batch?: { maxItems: number };
-  };
 };

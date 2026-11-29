@@ -44,7 +44,7 @@ export const fetchSlackChannelMessages = makeApiOperation({
     resourceKind: slackChannel.kind,
     requiredScopes: ['channels:history or groups:history'],
   },
-  input: providerOperationInputSchema('slack', slackChannel.kind),
+  input: providerOperationInputSchema(['slack'], slackChannel.kind),
   toRequest: ({ resource, limit }) => ({
     path: 'conversations.history',
     query: { channel: resource.externalId, limit: Math.min(limit, 15) },
@@ -58,13 +58,13 @@ export const fetchSlackChannelMessages = makeApiOperation({
 
 - **`key`** is the catalog key; for our own apps it comes from `@inixiative/signet/contracts` (`githubOperationSchema.enum['commits.read']`).
 - **`meta`** is the catalog entry's `name`, `resourceKind` and `requiredScopes`. Only a catalog operation has `meta`; an operation for auth, webhooks or a page of a list leaves it out and stays out of `<provider>Operations`.
-- **`input`** for a catalog operation is `providerOperationInputSchema(provider, kind, inputSchema?)`: the stored resource, the configuration and the limit, each checked by the provider's schemas, and the operation's own input. Build the path from those (`params` fill `:name` segments, encoded), never from a raw id.
-- **`toRequest`** names a path relative to the provider's `apiBaseUrl` and any header the provider requires besides auth. A query value may be a list, sent as the key repeated (Gmail's `metadataHeaders`). An operation whose answer has a known size sets `responseLimitBytes` (token endpoints: 128 KiB); the default is 1 MiB. Never set `Authorization`: the client's `auth` does.
+- **`input`** for a catalog operation is `providerOperationInputSchema([provider, ...], kind, inputSchema?)` (every provider the operation serves; they must read the resource alike): the stored resource, the configuration and the limit, each checked by the provider's schemas, and the operation's own input. Build the path from those (`params` fill `:name` segments, encoded), never from a raw id.
+- **`toRequest`** names a path relative to the provider's `apiBaseUrl` and the headers the provider requires besides auth (`acceptJsonHeaders`, GitHub's `githubRequestHeaders`). A query value may be a list, sent as the key repeated (Gmail's `metadataHeaders`). An operation whose answer has a known size sets `responseLimitBytes` (token endpoints: 128 KiB); the default is 1 MiB. Never set `Authorization`: the client's `auth` does.
 - **`parse`** sees `{ status, headers, body }` and the parsed input. Return only the fields the package promises; a provider's own error shape inside a 200 (Slack's `ok: false`) is thrown here as an `ApiError`. A status the operation reads itself (GitHub's 404 as "none") goes in `readableStatuses`.
 - **A batch** is `makeApiBatchOperation`: merged over a query or body key, or `multipart` (Gmail's `messages.readBatch`). Each item is one resource's input, and the answer is `{ item, status, data? }` per item.
 - A GraphQL provider declares `response: 'graphql'` and its own `errorCode` (`linearGraphqlErrorCode`).
 
-List the catalog operations in `<provider>Operations.ts` with `defineApiOperations`, and set `apiBaseUrl` on the definition.
+List the catalog operations in `<provider>Operations.ts` with `defineApiOperations`, and set `apiBaseUrl` on the definition from `<provider>ApiBaseUrl.ts`.
 
 ## 4. Pagination
 

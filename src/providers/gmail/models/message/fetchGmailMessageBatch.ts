@@ -13,7 +13,7 @@ export const fetchGmailMessageBatch = makeApiBatchOperation({
     resourceKind: gmailMessageKind,
     requiredScopes: ['https://www.googleapis.com/auth/gmail.readonly'],
   },
-  input: z.array(providerOperationInputSchema('gmail', gmailMessageKind)),
+  input: z.array(providerOperationInputSchema(['gmail'], gmailMessageKind)),
   batch: { over: 'multipart', path: 'batch/gmail/v1', maxItems: 100 },
   toItemRequest: ({ resource }) => gmailMessageRequest(resource.externalId),
   parseItem: ({ body }) => readGmailMessage(body),

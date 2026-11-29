@@ -7,7 +7,7 @@ import { githubAppAuth } from '../providers/github/auth/githubAppAuth';
 import { githubPermissionScopes } from '../providers/github/auth/githubPermissionScopes';
 import { githubApiBaseUrl } from '../providers/github/githubApiBaseUrl';
 import type { CredentialClient } from './credentialClient';
-import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
+import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
 import { renewalError } from './renewalError';
 
 type ClientCredentials = NonNullable<CredentialSecret['clientCredentials']>;
@@ -46,7 +46,7 @@ export const mintProviderCredential = async (
   const data = await createGithubInstallationToken(
     { baseUrl: githubApiBaseUrl, auth: githubAppAuth(app), send },
     { installationId },
-    { timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS, ...options },
+    { timeoutMs: providerExchangeTimeoutMs, ...options },
   ).catch((error: unknown) => {
     throw renewalError(error);
   });

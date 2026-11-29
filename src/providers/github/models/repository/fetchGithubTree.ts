@@ -53,7 +53,7 @@ export const fetchGithubTree = makeApiOperation({
     requiredScopes: ['contents:read'],
   },
   input: providerOperationInputSchema(
-    'githubOrganization',
+    ['githubOrganization', 'githubUser'],
     repositoryResourceKind,
     githubInputSchemas[key],
   ),

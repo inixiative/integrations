@@ -27,7 +27,7 @@ export const fetchGithubCommit = makeApiOperation({
     requiredScopes: ['contents:read'],
   },
   input: providerOperationInputSchema(
-    'githubOrganization',
+    ['githubOrganization', 'githubUser'],
     repositoryResourceKind,
     githubInputSchemas[key],
   ),

@@ -1,5 +1,6 @@
 import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { notionApiBaseUrl } from './notionApiBaseUrl';
 import { notionOperations } from './notionOperations';
 
 export const notionProvider: ProviderDefinition = {
@@ -7,6 +8,6 @@ export const notionProvider: ProviderDefinition = {
   name: 'Notion',
   documentationUrl: 'https://developers.notion.com/reference/get-block-children',
   authMethods: ['bearer', 'oauth2'],
-  apiBaseUrl: 'https://api.notion.com/v1/',
+  apiBaseUrl: notionApiBaseUrl,
   operations: catalogOperations(notionOperations),
 };

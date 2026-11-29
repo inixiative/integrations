@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { linearGraphqlErrorCode } from '../../linearGraphqlErrorCode';
 
 const workspaceSchema = z.object({
@@ -24,6 +25,7 @@ export const fetchLinearWorkspace = makeApiOperation({
   errorCode: linearGraphqlErrorCode,
   input: z.strictObject({}),
   toRequest: () => ({
+    headers: acceptJsonHeaders,
     query:
       'query Workspace { organization { id urlKey } teams(first: 250) { pageInfo { hasNextPage } nodes { id key name private } } }',
   }),

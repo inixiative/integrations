@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { ApiSend } from '@inixiative/api-client';
 import { bearerAuth } from '@inixiative/api-client/operation';
 import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMethods';
-import type { ProviderOperationInput } from '../src/contracts';
+import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
 import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 import { githubApiBaseUrl } from '../src/providers/github/githubApiBaseUrl';
 

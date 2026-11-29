@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 import { notionVersion } from '../../notionVersion';
@@ -14,11 +15,11 @@ export const fetchNotionPage = makeApiOperation({
     resourceKind: notionPageKind,
     requiredScopes: ['Read content'],
   },
-  input: providerOperationInputSchema('notion', notionPageKind),
+  input: providerOperationInputSchema(['notion'], notionPageKind),
   toRequest: ({ resource }) => ({
     path: 'pages/:pageId',
     params: { pageId: resource.externalId },
-    headers: { 'Notion-Version': notionVersion },
+    headers: { ...acceptJsonHeaders, 'Notion-Version': notionVersion },
   }),
   parse: ({ body }) =>
     select(objectSchema.parse(body), [

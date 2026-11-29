@@ -102,7 +102,7 @@ await operation(
 );
 ```
 
-The input (`ProviderOperationInput`) is checked by the operation against the provider's identifier, metadata and configuration schemas and against its resource kind; a mismatch is `invalid_request`. A batch operation (`definition.batch` is set, Gmail's `messages.readBatch`) takes an array of inputs, one per resource, and answers `{ item, status, data? }` per item. Whether the caller may reach those resources, and whether its credential's method is one `acceptedCredentialMethods` lists, is the caller's check; `isUncalledLeaf` names the events and held permissions, which are never called.
+The input (`ProviderOperationInput`) is checked by the operation against the provider's identifier, metadata and configuration schemas and against its resource kind; a mismatch is `invalid_request`. A batch operation (`definition.batch` is set, Gmail's `messages.readBatch`) takes an array of inputs, one per resource, and answers `{ item, status, data? }` per item. Whether the caller may reach those resources is the caller's check; `credentialAuth` refuses a method `acceptedCredentialMethods` does not list (`unsupported_authentication`); `isUncalledLeaf` names the events and held permissions, which are never called.
 
 Gmail's operations: `messages.list` on a `label` (the newest message ids in it, with `pageToken` in `input` for the next page), `messages.read` on one `message`, and `messages.readBatch` on up to 100 `message` resources in one multipart call.
 

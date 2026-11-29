@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 
@@ -15,9 +16,10 @@ export const fetchDriveFile = makeApiOperation({
     resourceKind: kind,
     requiredScopes: ['https://www.googleapis.com/auth/drive.metadata.readonly'],
   },
-  input: providerOperationInputSchema('drive', kind),
+  input: providerOperationInputSchema(['drive'], kind),
   toRequest: ({ resource }) => ({
     path: 'files/:fileId',
+    headers: acceptJsonHeaders,
     params: { fileId: resource.externalId },
     query: { fields: fields.join(','), supportsAllDrives: 'true' },
   }),

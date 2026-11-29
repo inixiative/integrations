@@ -1,6 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 
@@ -15,9 +16,10 @@ export const fetchTeamsChannelMessages = makeApiOperation({
     resourceKind: kind,
     requiredScopes: ['ChannelMessage.Read.All or ChannelMessage.Read.Group'],
   },
-  input: providerOperationInputSchema('teams', kind),
+  input: providerOperationInputSchema(['teams'], kind),
   toRequest: ({ resource, limit }) => ({
     path: 'teams/:teamId/channels/:channelId/messages',
+    headers: acceptJsonHeaders,
     params: { teamId: resource.metadata.teamId, channelId: resource.externalId },
     query: { $top: limit },
   }),

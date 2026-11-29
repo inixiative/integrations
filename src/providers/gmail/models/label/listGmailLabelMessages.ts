@@ -1,6 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 
 const kind = 'label';
 const listSchema = z.object({
@@ -20,12 +21,13 @@ export const listGmailLabelMessages = makeApiOperation({
     requiredScopes: ['https://www.googleapis.com/auth/gmail.readonly'],
   },
   input: providerOperationInputSchema(
-    'gmail',
+    ['gmail'],
     kind,
-    z.strictObject({ pageToken: z.string().min(1).max(512).optional() }),
+    z.object({ pageToken: z.string().min(1).max(512).optional() }),
   ),
   toRequest: ({ resource, limit, input }) => ({
     path: 'gmail/v1/users/me/messages',
+    headers: acceptJsonHeaders,
     query: {
       labelIds: resource.externalId,
       maxResults: limit,

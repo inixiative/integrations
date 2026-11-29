@@ -1,5 +1,6 @@
 import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { jiraApiBaseUrl } from './jiraApiBaseUrl';
 import { jiraOperations } from './jiraOperations';
 
 export const jiraProvider: ProviderDefinition = {
@@ -8,6 +9,6 @@ export const jiraProvider: ProviderDefinition = {
   documentationUrl: 'https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/',
   authMethods: ['bearer', 'oauth2'],
   integrationFamily: 'atlassian',
-  apiBaseUrl: 'https://api.atlassian.com/ex/jira/',
+  apiBaseUrl: jiraApiBaseUrl,
   operations: catalogOperations(jiraOperations),
 };

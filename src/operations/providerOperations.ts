@@ -1,4 +1,4 @@
-import type { Provider, ProviderOperations } from '../contracts';
+import type { Provider } from '../contracts';
 import { confluenceOperations } from '../providers/confluence/confluenceOperations';
 import { discordOperations } from '../providers/discord/discordOperations';
 import { driveOperations } from '../providers/drive/driveOperations';
@@ -9,8 +9,9 @@ import { linearOperations } from '../providers/linear/linearOperations';
 import { notionOperations } from '../providers/notion/notionOperations';
 import { slackOperations } from '../providers/slack/slackOperations';
 import { teamsOperations } from '../providers/teams/teamsOperations';
+import type { ProviderOperationSet } from './providerOperationSet';
 
-export const providerOperations: Record<Provider, ProviderOperations> = {
+export const providerOperations: Record<Provider, ProviderOperationSet> = {
   slack: slackOperations,
   discord: discordOperations,
   teams: teamsOperations,

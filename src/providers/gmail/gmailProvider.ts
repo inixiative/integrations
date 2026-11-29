@@ -1,5 +1,6 @@
 import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { gmailApiBaseUrl } from './gmailApiBaseUrl';
 import { gmailOperations } from './gmailOperations';
 
 export const gmailProvider: ProviderDefinition = {
@@ -10,6 +11,6 @@ export const gmailProvider: ProviderDefinition = {
   authMethods: ['integrationFamily'],
   integrationFamily: 'google',
   oauthScopes: ['https://www.googleapis.com/auth/gmail.readonly'],
-  apiBaseUrl: 'https://gmail.googleapis.com/',
+  apiBaseUrl: gmailApiBaseUrl,
   operations: catalogOperations(gmailOperations),
 };

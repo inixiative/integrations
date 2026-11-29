@@ -128,6 +128,24 @@ describe('Kingdom GitHub App', () => {
       ).rejects.toThrow('renewal_unsupported');
   });
 
+  it('lets a broken App key surface as itself, not as a renewal outcome', async () => {
+    const error = await refreshProviderCredential(
+      {
+        app: { ...app, privateKey: 'not-a-key' },
+        send: async () => {
+          throw new Error('must not dispatch');
+        },
+      },
+      {
+        provider: 'githubOrganization',
+        secret: { token: 'old', clientCredentials: { subjectId: '77' } },
+      },
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).not.toContain('renewal_');
+    expect(String(error)).not.toContain('must not dispatch');
+  });
+
   it('verifies the webhook HMAC over the raw bytes, in constant time', () => {
     const body = new TextEncoder().encode('{"action":"deleted"}');
     const signature = `sha256=${createHmac('sha256', 'hook-secret').update(body).digest('hex')}`;

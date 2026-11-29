@@ -1,5 +1,6 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
 import { discordChannelKind } from './discordChannelKind';
@@ -13,9 +14,10 @@ export const fetchDiscordChannel = makeApiOperation({
     resourceKind: discordChannelKind,
     requiredScopes: ['VIEW_CHANNEL'],
   },
-  input: providerOperationInputSchema('discord', discordChannelKind),
+  input: providerOperationInputSchema(['discord'], discordChannelKind),
   toRequest: ({ resource }) => ({
     path: 'channels/:channelId',
+    headers: acceptJsonHeaders,
     params: { channelId: resource.externalId },
   }),
   parse: ({ body }) =>

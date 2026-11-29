@@ -3,7 +3,7 @@ import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { integrationFamilyDefinition } from '../catalog/integrationFamilyDefinition';
 import type { IntegrationFamily, OAuthClient } from '../contracts';
-import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
+import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
 import { requestOauthToken } from './requestOauthToken';
 
 const tokenResponseSchema = z.object({
@@ -45,7 +45,7 @@ export const exchangeOauthCode = async (
         ...(input.codeVerifier ? { code_verifier: input.codeVerifier } : {}),
       },
     },
-    { timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS, ...options },
+    { timeoutMs: providerExchangeTimeoutMs, ...options },
   ).catch((error: unknown) => {
     throw exchangeError(error);
   });

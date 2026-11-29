@@ -5,6 +5,7 @@ import {
   bearerAuth,
   headerAuth,
 } from '@inixiative/api-client/operation';
+import { acceptedCredentialMethods } from '../catalog/acceptedCredentialMethods';
 import { type CredentialMethod, credentialSecretSchema, type Provider } from '../contracts';
 
 const apiKeyHeaders: Partial<Record<Provider, { name: string; prefix?: string }>> = {
@@ -23,6 +24,8 @@ export const credentialAuth = ({
   method: CredentialMethod;
   token: ApiTokenSource;
 }): ApiAuth => {
+  if (!acceptedCredentialMethods(provider).includes(method))
+    throw new ApiError('unsupported_authentication', 400);
   // why: the token becomes a header value, so a line break in it would add a header of its own.
   const checked = async () => {
     const parsed = credentialSecretSchema.shape.token.safeParse(await token());
