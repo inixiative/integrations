@@ -5,7 +5,7 @@
     "": {
       "name": "@inixiative/integrations",
       "dependencies": {
-        "@inixiative/api-client": "^0.2.1",
+        "@inixiative/api-client": "^0.2.3",
         "@inixiative/signet": "^0.29.0",
         "jose": "^6.2.3",
       },
@@ -41,7 +41,7 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.2", "", { "os": "win32", "cpu": "x64" }, "sha512-4InchVpdVmdkkkgjQqKpgvyu+VPnoF/7RPSw5YATgEVpt2j72wcCAeV5TwaE9ZGJUZWZn7v2CwSAj6CrMJEx8A=="],
 
-    "@inixiative/api-client": ["@inixiative/api-client@0.2.1", "", {}, "sha512-9pjaMkUHkCkx9aaTRbz9Bt6FRoqC9PrPRikBhJgh06rPF2UA4+nn/gHa4w+r1/M+qTnpxAa+s52iTFjx/jZvUQ=="],
+    "@inixiative/api-client": ["@inixiative/api-client@0.2.3", "", {}, "sha512-xjgh8EUzFML8UgOC0ZHAjW2SWgJvBnqHZeK1MmZdpvG85fRIad1lLAiNEN8mSwGEuiy/AxcaBK3MkGXyP4+K4w=="],
 
     "@inixiative/config": ["@inixiative/config@0.5.258", "", { "peerDependencies": { "@biomejs/biome": ">=2.5.0", "tsup": ">=8.5.0", "typescript": ">=6.0.0" }, "optionalPeers": ["@biomejs/biome", "tsup", "typescript"], "bin": { "inixiative-config": "dist/cli.js" } }, "sha512-P9g1o7MBQuR8V7Z9h0w+kN7ndCsyj5L7TipXlL2Gb6PDM//i2ckMmVgMvA/0DfyUMAx6n35EoRSJnaGjT/QMHw=="],
 

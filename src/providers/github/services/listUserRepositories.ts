@@ -1,6 +1,6 @@
 import type { ApiClient } from '@inixiative/api-client';
 import { ApiError } from '@inixiative/api-client';
-import { collectPages, iterateApiPages } from '@inixiative/api-client/http/pagination';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { providerResourceLimit } from '../../../contracts';
@@ -17,33 +17,23 @@ const repositoriesSchema = z.array(
 // why: a GitHub App user token reaches only repositories in the App's installations the user sees.
 export const listUserRepositories = async (client: ApiClient, options?: ApiOperationOptions) => {
   const installations = installationsSchema.parse(
-    await collectPages(
-      (walk) =>
-        iterateApiPages(githubPagination, {
-          ...walk,
-          keys: { data: 'installations' },
-          fetchPage: (query) => listGithubUserInstallationPage(client, { query }, options),
-        }),
-      {},
-    ),
+    await fetchAllApiPages(githubPagination, {
+      keys: { data: 'installations' },
+      fetchPage: (query) => listGithubUserInstallationPage(client, { query }, options),
+    }),
   );
   const listed = new Map<string, string>();
   for (const installation of installations) {
     const repositories = repositoriesSchema.parse(
-      await collectPages(
-        (walk) =>
-          iterateApiPages(githubPagination, {
-            ...walk,
-            keys: { data: 'repositories' },
-            fetchPage: (query) =>
-              listGithubUserInstallationRepositoryPage(
-                client,
-                { installationId: installation.id, query },
-                options,
-              ),
-          }),
-        {},
-      ),
+      await fetchAllApiPages(githubPagination, {
+        keys: { data: 'repositories' },
+        fetchPage: (query) =>
+          listGithubUserInstallationRepositoryPage(
+            client,
+            { installationId: installation.id, query },
+            options,
+          ),
+      }),
     );
     for (const repository of repositories)
       listed.set(String(repository.id), githubRepositoryName(repository.full_name));

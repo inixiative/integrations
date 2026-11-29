@@ -82,18 +82,15 @@ export const githubPagination = {
 - `keys` maps the reader's names to the provider's: request parameter names, and dotted paths into the response. `data: ''` means the response is the list.
 - `pageSize` is the default sent when a call names none.
 
-A list is one page operation whose input takes the page keys (`query: pageQuerySchema(githubPagination)`, or `variables` for GraphQL), and a service in `services/` that walks it, handing api-client's walker a `fetchPage` that calls the operation:
+A list is one page operation whose input takes the page keys (`query: pageQuerySchema(githubPagination)`, or `variables` for GraphQL), and a service in `services/` that walks it, handing `fetchAllApiPages` (or `iterateApiPages`, to stop early) a `fetchPage` that calls the operation:
 
 ```ts
-await collectPages(
-  (walk) =>
-    iterateApiPages(slackPagination, {
-      ...walk,
-      keys: { data: 'channels' },
-      fetchPage: (query) => listSlackUserConversations(client, { query }, options),
-    }),
-  { maxPages: 20, onCapped: () => { truncated = true; } },
-);
+await fetchAllApiPages(slackPagination, {
+  keys: { data: 'channels' },
+  maxPages: 20,
+  onCapped: () => { truncated = true; },
+  fetchPage: (query) => listSlackUserConversations(client, { query }, options),
+});
 ```
 
 Decide what a capped walk means for each list and keep it: return a `truncated` flag, or throw from `onCapped`. A list with no array where the keys say, or a cursor that repeats, answers `provider_invalid_response`.

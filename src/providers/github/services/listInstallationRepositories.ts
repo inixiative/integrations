@@ -1,6 +1,6 @@
 import type { ApiClient } from '@inixiative/api-client';
 import { ApiError } from '@inixiative/api-client';
-import { collectPages, iterateApiPages } from '@inixiative/api-client/http/pagination';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { providerResourceLimit } from '../../../contracts';
@@ -18,19 +18,14 @@ export const listInstallationRepositories = async (
   options?: ApiOperationOptions,
 ) => {
   const repositories = repositoriesSchema.parse(
-    await collectPages(
-      (walk) =>
-        iterateApiPages(githubPagination, {
-          ...walk,
-          keys: { data: 'repositories' },
-          fetchPage: (query) => listGithubInstallationRepositoryPage(client, { query }, options),
-          onResponse: (response) => {
-            if (totalSchema.parse(response).total_count > providerResourceLimit)
-              throw new ApiError('too_many_repositories', 409);
-          },
-        }),
-      {},
-    ),
+    await fetchAllApiPages(githubPagination, {
+      keys: { data: 'repositories' },
+      fetchPage: (query) => listGithubInstallationRepositoryPage(client, { query }, options),
+      onResponse: (response) => {
+        if (totalSchema.parse(response).total_count > providerResourceLimit)
+          throw new ApiError('too_many_repositories', 409);
+      },
+    }),
   );
   const listed = new Map(
     repositories.map(({ id, full_name }) => [String(id), githubRepositoryName(full_name)]),

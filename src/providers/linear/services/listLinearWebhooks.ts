@@ -1,6 +1,6 @@
 import type { ApiClient } from '@inixiative/api-client';
 import { ApiError } from '@inixiative/api-client';
-import { collectPages, iterateApiPages } from '@inixiative/api-client/http/pagination';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { listLinearWebhookPage } from '../events/listLinearWebhookPage';
@@ -20,24 +20,18 @@ const webhooksSchema = z.array(
 
 export const listLinearWebhooks = async (client: ApiClient, options?: ApiOperationOptions) => {
   const webhooks = webhooksSchema.parse(
-    await collectPages(
-      (walk) =>
-        iterateApiPages(linearPagination, {
-          ...walk,
-          keys: {
-            data: 'webhooks.nodes',
-            nextCursor: 'webhooks.pageInfo.endCursor',
-            hasMore: 'webhooks.pageInfo.hasNextPage',
-          },
-          fetchPage: (variables) => listLinearWebhookPage(client, { variables }, options),
-        }),
-      {
-        maxPages: 40,
-        onCapped: () => {
-          throw new ApiError('provider_invalid_response');
-        },
+    await fetchAllApiPages(linearPagination, {
+      keys: {
+        data: 'webhooks.nodes',
+        nextCursor: 'webhooks.pageInfo.endCursor',
+        hasMore: 'webhooks.pageInfo.hasNextPage',
       },
-    ),
+      fetchPage: (variables) => listLinearWebhookPage(client, { variables }, options),
+      maxPages: 40,
+      onCapped: () => {
+        throw new ApiError('provider_invalid_response');
+      },
+    }),
   );
   return webhooks.map((webhook) => ({
     id: webhook.id,

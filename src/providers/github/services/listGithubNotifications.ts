@@ -1,5 +1,5 @@
 import type { ApiClient } from '@inixiative/api-client';
-import { collectPages, iterateApiPages } from '@inixiative/api-client/http/pagination';
+import { fetchAllApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { githubNotificationSchema } from '../events/githubNotificationSchema';
@@ -13,21 +13,15 @@ export const listGithubNotifications = async (
 ) => {
   let truncated = false;
   const notifications = z.array(githubNotificationSchema).parse(
-    await collectPages(
-      (walk) =>
-        iterateApiPages(githubPagination, {
-          ...walk,
-          pageSize: 50,
-          fetchPage: (query) =>
-            listGithubNotificationPage(client, { since: since.toISOString(), query }, options),
-        }),
-      {
-        maxPages: 10,
-        onCapped: () => {
-          truncated = true;
-        },
+    await fetchAllApiPages(githubPagination, {
+      pageSize: 50,
+      fetchPage: (query) =>
+        listGithubNotificationPage(client, { since: since.toISOString(), query }, options),
+      maxPages: 10,
+      onCapped: () => {
+        truncated = true;
       },
-    ),
+    }),
   );
   return { notifications, truncated };
 };
