@@ -95,6 +95,7 @@ export const providerDefinitionSchema = z
     name: z.string(),
     documentationUrl: z.url(),
     authMethods: z.array(authMethodSchema),
+    apiBaseUrl: z.url({ protocol: /^https$/ }).optional(),
     operations: z.array(catalogOperationSchema),
     inbound: z.boolean().optional(),
     delivery: z.literal('installationSocket').optional(),
@@ -114,14 +115,4 @@ export type ProviderDefinition = z.infer<typeof providerDefinitionSchema> & {
   eventResourceExternalId?: (event: Pick<IntegrationEvent, 'scope' | 'payload'>) => string | null;
   syncedResourceKinds?: string[];
   holderHandleKinds?: string[];
-};
-export type ProviderContext = {
-  provider: Provider;
-  configuration: unknown;
-  resource: { kind: string; externalId: string; metadata: unknown };
-  operation: string;
-  input: Record<string, unknown>;
-  limit: number;
-  method: z.infer<typeof credentialMethodSchema>;
-  secret: z.infer<typeof credentialSecretSchema>;
 };

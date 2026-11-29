@@ -1,13 +1,7 @@
-import type { ProviderPagination } from '../../utils/pagination/providerPagination';
+import { type GraphqlPagination, graphqlConnectionKeys } from '@inixiative/api-client/graphql';
 
 export const linearPagination = {
   strategy: 'cursor',
-  keys: {
-    cursor: 'after',
-    pageSize: 'first',
-    data: 'nodes',
-    nextCursor: 'pageInfo.endCursor',
-    hasMore: 'pageInfo.hasNextPage',
-  },
+  keys: graphqlConnectionKeys,
   pageSize: 250,
-} satisfies ProviderPagination;
+} satisfies GraphqlPagination;

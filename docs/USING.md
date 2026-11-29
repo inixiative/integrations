@@ -4,7 +4,7 @@
 bun add @inixiative/integrations zod
 ```
 
-The package ships TypeScript source. Every file under `src/` holds one export and is importable by its path: `@inixiative/integrations/<path under src, without .ts>`. The root import gives the catalog list, the contract types and `ProviderError`.
+The package ships TypeScript source. Every file under `src/` holds one export and is importable by its path: `@inixiative/integrations/<path under src, without .ts>`. The root import gives the catalog list and the contract types. The client, the operations, the auth strategies and the error come from `@inixiative/api-client`.
 
 ## Read the catalog
 
@@ -19,7 +19,7 @@ operationLeaves('githubOrganization', 'repository'); // keys that act on a repos
 eventLeaves('linear', 'team');                       // only the event keys
 ```
 
-A `ProviderDefinition` carries `key`, `name`, `documentationUrl`, `authMethods` and `operations`. Each operation has a `key`, a `name`, the `resourceKind` it acts on and its `requiredScopes`. A key starting `events.` is an event (`isEventLeaf`).
+A `ProviderDefinition` carries `key`, `name`, `documentationUrl`, `authMethods`, `apiBaseUrl` (for a provider this package calls) and `operations`. Each operation has a `key`, a `name`, the `resourceKind` it acts on and its `requiredScopes`. A key starting `events.` is an event (`isEventLeaf`).
 
 ## Integration families and auth methods
 
@@ -48,54 +48,63 @@ resourceMetadataSchemas.teams.parse({ teamId });
 
 ## Call a provider
 
-Every call takes the client first, then the request or the values it needs, then options.
+Every provider call is an atomic operation (`makeApiOperation` in `@inixiative/api-client`), called `(client, input, options?)`.
 
 ```ts
+import { bearerAuth } from '@inixiative/api-client/operation';
+import { credentialAuth } from '@inixiative/integrations/credentials/credentialAuth';
 import { fetchGithubUser } from '@inixiative/integrations/providers/github/auth/fetchGithubUser';
-import { listSlackChannels } from '@inixiative/integrations/providers/slack/models/channel/listSlackChannels';
-import { fetchAllGithubPages } from '@inixiative/integrations/providers/github/fetchAllGithubPages';
+import { githubApiBaseUrl } from '@inixiative/integrations/providers/github/githubApiBaseUrl';
+import { listSlackChannels } from '@inixiative/integrations/providers/slack/services/listSlackChannels';
+import { slackApiBaseUrl } from '@inixiative/integrations/providers/slack/slackApiBaseUrl';
 
-await fetchGithubUser({ token });
-await listSlackChannels({ token });                       // { channels, truncated }
-await fetchAllGithubPages(
-  { token },
-  { path: '/notifications', query: { since, per_page: 50 } },
-  { maxPages: 10, onCapped: () => {} },
-);
+await fetchGithubUser({ baseUrl: githubApiBaseUrl, auth: bearerAuth(token) }, {});
+await listSlackChannels({ baseUrl: slackApiBaseUrl, auth: bearerAuth(token) }); // { channels, truncated }
 ```
 
-- **Client:** `{ token, send? }`. `send` is any `fetch`-shaped function and defaults to `fetch`.
-- **Input:** `{ path, method?, query?, body?, headers? }` for a raw request. `path` must stay under the provider's base URL.
-- **Options:** `keys` (replace any of the provider's pagination key names, usually `data`), `maxPages`, `maxRows`, `onCapped`, `onResponse`.
+- **Client:** `{ baseUrl, auth?, send? }`. `baseUrl` is the provider's `apiBaseUrl` (or its exported constant). `send` is any `fetch`-shaped function and defaults to `fetch`.
+- **Auth:** an `ApiAuth` changes the request so it carries the credential. Build one from a stored credential with `credentialAuth({ provider, method, token })`: `Bearer` for bearer, OAuth and client-credentials tokens, and for an API key the provider's own header (Discord `Bot`, Anthropic `x-api-key`, Gemini `x-goog-api-key`, the raw `Authorization` otherwise). `token` is `() => Promise<string>`, so you decide where the secret lives and how long it is cached. A GitHub App calls with `githubAppAuth(app)`, which signs a fresh App JWT.
+- **Options:** `auth` (replaces the client's for one call), `logger`, `retry`, `signal`, `timeoutMs`.
+
+Services (`providers/<provider>/services/`) compose operations: `listSlackChannels`, `listLinearWebhooks`, `listGithubNotifications`, `listInstallationRepositories`, `listUserRepositories`, `fetchGithubUserInstallation` walk a list one page operation at a time. They take the same client and options.
 
 ### Testing and recording
 
 Pass your own `send`:
 
 ```ts
-await listSlackChannels({ token: 'test', send: async () => Response.json({ ok: true, channels: [] }) });
+await listSlackChannels({
+  baseUrl: slackApiBaseUrl,
+  send: async () => Response.json({ ok: true, channels: [] }),
+});
 ```
 
 A recording fetch such as `@inixiative/vcr`'s `createVcrFetch` fits `send` as it is.
 
-## Run a declared operation
+## Run a catalog operation
 
-`executeProvider` runs one catalog operation against one resource: it checks the operation against the catalog, builds the request, sends it and returns the provider's answer in the package's shape.
+`providerOperations` holds every catalog operation, keyed by provider and then by operation key; a provider this package does not call has `{}`. `providerOperationOrThrow(provider, key)` returns one, or throws `ApiError('unsupported_operation', 400)`. Its input is the stored, authorized resource, never ids from the caller:
 
 ```ts
-import { executeProvider } from '@inixiative/integrations/operations/executeProvider';
+import { acceptedCredentialMethods } from '@inixiative/integrations/catalog/acceptedCredentialMethods';
+import { isUncalledLeaf } from '@inixiative/integrations/catalog/isUncalledLeaf';
+import { providerOperationOrThrow } from '@inixiative/integrations/operations/providerOperationOrThrow';
 
-await executeProvider({ send }, {
-  provider: 'slack',
-  operation: 'messages.read',
-  resource: { kind: 'channel', externalId: 'C123', metadata: {} },
-  configuration: {},
-  input: {},
-  limit: 15,
-  method: 'bearer',
-  secret: { token },
-});
+const operation = providerOperationOrThrow('slack', 'messages.read');
+await operation(
+  { baseUrl: slackApiBaseUrl, auth: credentialAuth({ provider: 'slack', method, token }), send },
+  {
+    resource: { kind: 'channel', externalId: 'C123', metadata: {} },
+    configuration: {},
+    limit: 15,
+    input: {},
+  },
+);
 ```
+
+The input (`ProviderOperationInput`) is checked by the operation against the provider's identifier, metadata and configuration schemas and against its resource kind; a mismatch is `invalid_request`. A batch operation (`definition.batch` is set, Gmail's `messages.readBatch`) takes an array of inputs, one per resource, and answers `{ item, status, data? }` per item. Whether the caller may reach those resources is the caller's check; `credentialAuth` refuses a method `acceptedCredentialMethods` does not list (`unsupported_authentication`); `isUncalledLeaf` names the events and held permissions, which are never called.
+
+Gmail's operations: `messages.list` on a `label` (the newest message ids in it, with `pageToken` in `input` for the next page), `messages.read` on one `message`, and `messages.readBatch` on up to 100 `message` resources in one multipart call.
 
 ## Credentials
 
@@ -110,17 +119,18 @@ await refreshProviderCredential({ app }, { integrationFamily: 'google', secret }
 
 Renew a credential under whoever owns it: `{ integrationFamily }` for one obtained through the family's consent, `{ provider }` for one entered on the integration.
 
-`app` is your OAuth client (`{ clientId, clientSecret }`), or for a GitHub App the signing client (`appId` and `privateKey` as well).
+`app` is your OAuth client (`{ clientId, clientSecret }`), or for a GitHub App the signing client (`appId` and `privateKey` as well). Each is a service over operations: `requestOauthToken` (a token endpoint) and GitHub's `createGithubInstallationToken`, which runs with `githubAppAuth`.
 
 ## Webhooks
 
-Each provider with events has a signature check and a normalizer under `providers/<provider>/events/`: `verifyGithubSignature`, `verifySlackSignature`, `verifyLinearSignature`, and `normalizeGithubEvent`, `normalizeSlackEvent`, `normalizeLinearEvent`. Verify over the raw request bytes, then normalize.
+Each provider with events has a signature check and a normalizer under `providers/<provider>/events/`: `verifyGithubSignature`, `verifySlackSignature`, `verifyLinearSignature`, and `normalizeGithubEvent`, `normalizeSlackEvent`, `normalizeLinearEvent`. Verify over the raw request bytes, then normalize. Calls that manage webhooks are operations there too (`createLinearWebhook`, `repairLinearWebhook`, `deleteLinearWebhook`, `listGithubNotificationPage`).
 
 ## Pagination readers on their own
 
+The readers live in `@inixiative/api-client`, which this package is built on.
+
 ```ts
-import { fetchAllByPage } from '@inixiative/integrations/utils/pagination/fetchAllByPage';
-import { fetchAllByCursor } from '@inixiative/integrations/utils/pagination/fetchAllByCursor';
+import { fetchAllByCursor, fetchAllByPage } from '@inixiative/api-client/http/pagination';
 
 await fetchAllByPage({
   keys: { page: 'page', pageSize: 'pageSize', data: 'data', totalPages: 'pagination.totalPages' },
@@ -137,4 +147,4 @@ await fetchAllByCursor({
 
 ## Errors
 
-A failure the caller should handle is a `ProviderError` (`@inixiative/integrations/utils/providerError`) whose message is a code: `provider_authentication_expired`, `provider_access_denied`, `provider_rate_limited`, `provider_invalid_response`, `provider_unreachable`, `unsupported_operation`, and the renewal codes `renewal_rejected`, `renewal_temporarily_unavailable`, `renewal_outcome_unknown`, `renewal_unsupported`.
+A failure the caller should handle is an `ApiError` (`@inixiative/api-client`) whose message is a code: `provider_authentication_expired`, `provider_access_denied`, `provider_rate_limited`, `provider_invalid_response`, `provider_unreachable`, `unsupported_operation`, `invalid_request` (an input its operation's schema refuses), `unsupported_authentication` (a token that cannot be a header value), and the renewal codes `renewal_rejected`, `renewal_temporarily_unavailable`, `renewal_outcome_unknown`, `renewal_unsupported`.

@@ -1,4 +1,7 @@
+import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { driveApiBaseUrl } from './driveApiBaseUrl';
+import { driveOperations } from './driveOperations';
 
 export const driveProvider: ProviderDefinition = {
   key: 'drive',
@@ -7,12 +10,6 @@ export const driveProvider: ProviderDefinition = {
   authMethods: ['integrationFamily'],
   integrationFamily: 'google',
   oauthScopes: ['https://www.googleapis.com/auth/drive.metadata.readonly'],
-  operations: [
-    {
-      key: 'files.read',
-      name: 'Read file metadata',
-      resourceKind: 'file',
-      requiredScopes: ['https://www.googleapis.com/auth/drive.metadata.readonly'],
-    },
-  ],
+  apiBaseUrl: driveApiBaseUrl,
+  operations: catalogOperations(driveOperations),
 };

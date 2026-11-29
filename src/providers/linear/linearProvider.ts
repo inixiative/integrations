@@ -1,5 +1,7 @@
+import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
-import { linearIssue } from './models/issue/linearIssue';
+import { linearApiBaseUrl } from './linearApiBaseUrl';
+import { linearOperations } from './linearOperations';
 import { linearTeam } from './models/team/linearTeam';
 
 export const linearProvider: ProviderDefinition = {
@@ -7,6 +9,7 @@ export const linearProvider: ProviderDefinition = {
   name: 'Linear',
   documentationUrl: 'https://linear.app/developers/graphql',
   authMethods: ['apiKey', 'bearer', 'oauth2'],
-  operations: [...linearIssue.operations, ...linearTeam.events],
+  apiBaseUrl: linearApiBaseUrl,
+  operations: [...catalogOperations(linearOperations), ...linearTeam.events],
   syncedResourceKinds: [linearTeam.kind],
 };

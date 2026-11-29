@@ -1,9 +1,9 @@
-import { ProviderError } from '../../utils/providerError';
+import { ApiError } from '@inixiative/api-client';
 
 const authenticationErrors = ['invalid_auth', 'token_expired', 'token_revoked', 'not_authed'];
 
 export const slackProviderError = (error: unknown) =>
-  new ProviderError(
+  new ApiError(
     authenticationErrors.includes(String(error))
       ? 'provider_authentication_expired'
       : error === 'ratelimited'

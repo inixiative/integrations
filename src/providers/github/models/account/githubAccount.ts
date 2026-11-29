@@ -4,7 +4,6 @@ import type { ProviderModel } from '../../../../catalog/providerModel';
 
 export const githubAccount = {
   kind: accountResourceKind,
-  operations: [],
   events: declaredOperations(
     {
       'events.notifications.mention': 'Receive the mentions of this GitHub user',

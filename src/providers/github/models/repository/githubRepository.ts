@@ -1,8 +1,4 @@
-import {
-  githubOperationNames,
-  githubOperationSchema,
-  repositoryResourceKind,
-} from '@inixiative/signet/contracts';
+import { repositoryResourceKind } from '@inixiative/signet/contracts';
 import { declaredOperations } from '../../../../catalog/declaredOperations';
 import type { ProviderModel } from '../../../../catalog/providerModel';
 import { githubEventRepositoryId } from '../../events/githubEventRepositoryId';
@@ -13,12 +9,6 @@ export const githubRepository = {
   kind: repositoryResourceKind,
   externalIdSchema: githubRepositoryIdSchema,
   metadataSchema: githubRepositoryMetadataSchema,
-  operations: declaredOperations(
-    githubOperationNames,
-    repositoryResourceKind,
-    ['contents:read'],
-    githubOperationSchema.options,
-  ),
   events: declaredOperations(
     {
       'events.pull_request.opened': 'Receive pull requests opened in this repository',

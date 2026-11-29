@@ -1,6 +1,8 @@
+import { catalogOperations } from '../../catalog/catalogOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { githubApiBaseUrl } from './githubApiBaseUrl';
 import { githubAccount } from './models/account/githubAccount';
-import { githubRepository } from './models/repository/githubRepository';
+import { githubRepositoryOperations } from './models/repository/githubRepositoryOperations';
 
 export const githubUserProvider: ProviderDefinition = {
   key: 'githubUser',
@@ -9,5 +11,6 @@ export const githubUserProvider: ProviderDefinition = {
     'https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-with-a-github-app-on-behalf-of-a-user',
   authMethods: ['integrationFamily', 'bearer'],
   integrationFamily: 'github',
-  operations: [...githubRepository.operations, ...githubAccount.events],
+  apiBaseUrl: githubApiBaseUrl,
+  operations: [...catalogOperations(githubRepositoryOperations), ...githubAccount.events],
 };

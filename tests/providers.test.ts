@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import type { ApiSend } from '@inixiative/api-client';
 import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMethods';
+import { findProvider } from '../src/catalog/findProvider';
 import { isUncalledLeaf } from '../src/catalog/isUncalledLeaf';
 import { providers } from '../src/catalog/providers';
-import type { Provider, ProviderContext } from '../src/contracts';
-import { buildProviderRequest } from '../src/operations/buildProviderRequest';
-import { executeProvider } from '../src/operations/executeProvider';
+import { type CredentialMethod, type Provider, providerDefinitionSchema } from '../src/contracts';
+import { credentialAuth } from '../src/credentials/credentialAuth';
+import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
+import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
+import { providerOperations } from '../src/operations/providerOperations';
 
 const isGithub = (key: string) => key === 'githubOrganization' || key === 'githubUser';
 
@@ -14,11 +18,13 @@ const firstOperation = (key: Provider) => {
   return operation;
 };
 
-const context = (key: Provider): ProviderContext => ({
-  provider: key,
+const envelope = (
+  key: Provider,
+  kind = firstOperation(key).resourceKind,
+): ProviderOperationInput => ({
   configuration: ['jira', 'confluence'].includes(key) ? { cloudId: Bun.randomUUIDv7() } : {},
   resource: {
-    kind: firstOperation(key).resourceKind,
+    kind,
     externalId: isGithub(key) ? '1296269' : 'resource-123',
     metadata:
       key === 'teams'
@@ -27,18 +33,79 @@ const context = (key: Provider): ProviderContext => ({
           ? { fullName: 'inixiative/kingdom' }
           : {},
   },
-  operation: firstOperation(key).key,
   input: isGithub(key) ? { objectId: 'a'.repeat(40) } : {},
   limit: 15,
-  method: acceptedCredentialMethods(key).includes('bearer')
+});
+
+const methodOf = (key: Provider): CredentialMethod =>
+  acceptedCredentialMethods(key).includes('bearer')
     ? 'bearer'
-    : (acceptedCredentialMethods(key)[0] ?? 'oauth2'),
-  secret: { token: 'private-provider-token' },
+    : (acceptedCredentialMethods(key)[0] ?? 'oauth2');
+
+const call = (
+  provider: Provider,
+  operation: string,
+  input: ProviderOperationInput | ProviderOperationInput[],
+  send: ApiSend,
+  { method = methodOf(provider), token = 'private-provider-token' } = {},
+) =>
+  providerOperationOrThrow(provider, operation)(
+    {
+      baseUrl: findProvider(provider)?.apiBaseUrl ?? '',
+      auth: credentialAuth({ provider, method, token: async () => token }),
+      send,
+    },
+    input,
+  );
+
+const recording = (answer: (request: Request) => Response = () => Response.json({})) => {
+  const requests: Request[] = [];
+  const send: ApiSend = async (request) => {
+    requests.push(request);
+    return answer(request);
+  };
+  return { requests, send };
+};
+
+describe('the catalog is generated from the operations', () => {
+  it('lists every operation of the registry with its own key and meta, and validates', () => {
+    for (const definition of providers) {
+      expect(providerDefinitionSchema.safeParse(definition).success).toBe(true);
+      for (const [key, operation] of Object.entries(providerOperations[definition.key])) {
+        const { meta } = operation.definition;
+        expect(operation.definition.key).toBe(key);
+        if (!meta) throw new Error(`${key} declares no meta`);
+        expect(definition.operations).toContainEqual({ key, ...meta });
+      }
+      if (Object.keys(providerOperations[definition.key]).length > 0)
+        expect(definition.apiBaseUrl).toStartWith('https://');
+    }
+  });
+  it('refuses every catalog leaf that is not called through this package', () => {
+    for (const definition of providers)
+      for (const operation of definition.operations) {
+        if (Object.hasOwn(providerOperations[definition.key], operation.key)) continue;
+        const declaredElsewhere =
+          isUncalledLeaf(operation.key) ||
+          definition.key === 'archive' ||
+          definition.delivery === 'installationSocket' ||
+          operation.key === 'inference.create' ||
+          operation.key === 'subscription.use';
+        expect(declaredElsewhere).toBe(true);
+        expect(() => providerOperationOrThrow(definition.key, operation.key)).toThrow(
+          'unsupported_operation',
+        );
+      }
+    expect(() => providerOperationOrThrow('slack', 'chat.postMessage')).toThrow(
+      'unsupported_operation',
+    );
+    expect(() => providerOperationOrThrow('slack', 'toString')).toThrow('unsupported_operation');
+  });
 });
 
 describe('integration transports', () => {
-  it('uses fixed HTTPS destinations for buffered operations and refuses inference and subscriptions on that transport', () => {
-    const hosts = {
+  it('uses fixed HTTPS destinations and the credential the auth builds', async () => {
+    const hosts: Partial<Record<Provider, string>> = {
       githubOrganization: 'api.github.com',
       githubUser: 'api.github.com',
       slack: 'slack.com',
@@ -51,57 +118,21 @@ describe('integration transports', () => {
       drive: 'www.googleapis.com',
       confluence: 'api.atlassian.com',
     };
-    for (const definition of providers) {
-      for (const operation of definition.operations) {
-        if (definition.key === 'archive') {
-          const base = context(definition.key);
-          expect(() =>
-            buildProviderRequest({
-              ...base,
-              configuration: { url: 'https://archive.example' },
-              resource: { ...base.resource, kind: operation.resourceKind },
-              operation: operation.key,
-              method: 'bearer',
-            }),
-          ).toThrow('unsupported_integration');
-          continue;
-        }
-        if (isUncalledLeaf(operation.key)) {
-          const base = context(definition.key);
-          expect(() =>
-            buildProviderRequest({
-              ...base,
-              resource: { ...base.resource, kind: operation.resourceKind },
-              operation: operation.key,
-            }),
-          ).toThrow('unsupported_integration');
-          continue;
-        }
-        if (definition.delivery === 'installationSocket') {
-          const base = context(definition.key);
-          expect(() =>
-            buildProviderRequest({
-              ...base,
-              resource: { ...base.resource, kind: operation.resourceKind },
-              operation: operation.key,
-              method: 'bearer',
-            }),
-          ).toThrow('unsupported_authentication');
-          continue;
-        }
-        if (operation.key === 'inference.create' || operation.key === 'subscription.use') {
-          expect(() =>
-            buildProviderRequest({ ...context(definition.key), operation: operation.key }),
-          ).toThrow('unsupported_integration');
-          continue;
-        }
-        const base = context(definition.key);
-        const request = buildProviderRequest({
-          ...base,
-          resource: { ...base.resource, kind: operation.resourceKind },
-          operation: operation.key,
-        });
-        expect(new URL(request.url).hostname).toBe(hosts[definition.key as keyof typeof hosts]);
+    for (const definition of providers)
+      for (const [key, operation] of Object.entries(providerOperations[definition.key])) {
+        const { requests, send } = recording();
+        const input = envelope(definition.key, operation.definition.meta?.resourceKind);
+        await call(
+          definition.key,
+          key,
+          'batch' in operation.definition ? [input] : input,
+          send,
+        ).catch(() => null);
+        expect(requests).toHaveLength(1);
+        const [request] = requests;
+        if (!request) throw new Error(`${definition.key} ${key} sent nothing`);
+        expect(new URL(request.url).hostname).toBe(hosts[definition.key] ?? '');
+        expect(request.url).toStartWith(findProvider(definition.key)?.apiBaseUrl ?? '-');
         expect(request.redirect).toBe('error');
         expect(request.url).not.toContain('private-provider-token');
         expect(request.headers.get('authorization')).toBe(
@@ -110,9 +141,9 @@ describe('integration transports', () => {
             : 'Bearer private-provider-token',
         );
       }
-    }
   });
-  it('rejects URL, header, path traversal, and configuration injection', () => {
+  it('rejects URL, header, path traversal, kind and configuration injection before sending', async () => {
+    const { requests, send } = recording();
     for (const externalId of [
       '../secret',
       '..',
@@ -121,86 +152,155 @@ describe('integration transports', () => {
       'x?token=a',
       'x%2fsecret',
     ])
-      expect(() =>
-        buildProviderRequest({
-          ...context('drive'),
-          resource: { ...context('drive').resource, externalId },
-        }),
-      ).toThrow();
-    expect(() =>
-      buildProviderRequest({
-        ...context('slack'),
-        configuration: { baseUrl: 'https://evil.test' },
+      await expect(
+        call(
+          'drive',
+          'files.read',
+          { ...envelope('drive'), resource: { ...envelope('drive').resource, externalId } },
+          send,
+        ),
+      ).rejects.toThrow('invalid_request');
+    await expect(
+      call(
+        'slack',
+        'conversations.read',
+        { ...envelope('slack'), configuration: { baseUrl: 'https://evil.test' } },
+        send,
+      ),
+    ).rejects.toThrow('invalid_request');
+    await expect(
+      call(
+        'slack',
+        'conversations.read',
+        { ...envelope('slack'), resource: { ...envelope('slack').resource, kind: 'user' } },
+        send,
+      ),
+    ).rejects.toThrow('invalid_request');
+    await expect(
+      call('slack', 'conversations.read', envelope('slack'), send, {
+        token: 'token\r\nX-Extra: bad',
       }),
-    ).toThrow();
-    expect(() =>
-      buildProviderRequest({ ...context('slack'), secret: { token: 'token\r\nX-Extra: bad' } }),
-    ).toThrow();
-    expect(() =>
-      buildProviderRequest({ ...context('slack'), operation: 'chat.postMessage' }),
-    ).toThrow();
+    ).rejects.toThrow('unsupported_authentication');
+    expect(requests).toHaveLength(0);
+  });
+  it('never sends a token outside the provider’s base URL, whatever the stored resource holds', async () => {
+    const { requests, send } = recording();
+    const escapes = ['../../x', '..', '.', 'x/../../y', '//evil.test/x', '%2e%2e', 'x\\..\\y'];
+    for (const [provider, key] of [
+      ['drive', 'files.read'],
+      ['notion', 'blocks.read'],
+      ['discord', 'messages.read'],
+      ['gmail', 'messages.read'],
+    ] as const)
+      for (const externalId of escapes) {
+        const base = envelope(provider, provider === 'gmail' ? 'message' : undefined);
+        await expect(
+          call(provider, key, { ...base, resource: { ...base.resource, externalId } }, send),
+        ).rejects.toThrow('invalid_request');
+      }
+    for (const fullName of ['inixiative/..', '../kingdom', 'inixiative/../../x', 'a/b/c'])
+      await expect(
+        call(
+          'githubOrganization',
+          'blobs.read',
+          {
+            ...envelope('githubOrganization'),
+            resource: { ...envelope('githubOrganization').resource, metadata: { fullName } },
+          },
+          send,
+        ),
+      ).rejects.toThrow('invalid_request');
+    await expect(
+      call(
+        'jira',
+        'issues.read',
+        { ...envelope('jira'), configuration: { cloudId: '../../x' } },
+        send,
+      ),
+    ).rejects.toThrow('invalid_request');
+    expect(requests).toHaveLength(0);
+  });
+  it('refuses a credential method the provider does not accept', () => {
+    for (const [provider, method] of [
+      ['discord', 'bearer'],
+      ['slack', 'apiKey'],
+      ['githubOrganization', 'bearer'],
+    ] as const)
+      expect(() => credentialAuth({ provider, method, token: async () => 'token' })).toThrow(
+        'unsupported_authentication',
+      );
+  });
+  it('ignores input an operation without one is handed, as before', async () => {
+    const { requests, send } = recording(() => Response.json({ id: 'f' }));
+    await call('drive', 'files.read', { ...envelope('drive'), input: { objectId: 'x' } }, send);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.headers.get('accept')).toBe('application/json');
   });
   it('uses variables for Linear IDs and keeps API-key authentication provider-specific', async () => {
-    const request = buildProviderRequest({ ...context('linear'), method: 'apiKey' });
-    expect(request.headers.get('authorization')).toBe('private-provider-token');
-    expect(await request.json()).toMatchObject({ variables: { id: 'resource-123' } });
-    expect(() => buildProviderRequest({ ...context('slack'), method: 'apiKey' })).toThrow();
+    const { requests, send } = recording(() =>
+      Response.json({ data: { issue: { id: 'resource-123' } } }),
+    );
+    await call('linear', 'issues.read', envelope('linear'), send, { method: 'apiKey' });
+    expect(requests[0]?.headers.get('authorization')).toBe('private-provider-token');
+    expect(await requests[0]?.json()).toMatchObject({ variables: { id: 'resource-123' } });
+    expect(acceptedCredentialMethods('slack')).not.toContain('apiKey');
+    for (const [provider, header, value] of [
+      ['anthropic', 'x-api-key', 'key'],
+      ['geminiApi', 'x-goog-api-key', 'key'],
+      ['openai', 'authorization', 'Bearer key'],
+    ] as const) {
+      const auth = credentialAuth({ provider, method: 'apiKey', token: async () => 'key' });
+      expect(new Headers((await auth({ path: '' })).headers).get(header)).toBe(value);
+    }
   });
   it('does not return provider transport metadata or unrequested Slack message fields', async () => {
-    const result = await executeProvider(
-      {
-        send: async () =>
-          Response.json({
-            ok: true,
-            messages: [{ ts: '1', text: 'Hello', user: 'U1', private: 'not requested' }],
-            response_metadata: { next_cursor: 'hidden' },
-            has_more: true,
-          }),
-      },
-      { ...context('slack'), operation: 'messages.read' },
+    const { requests, send } = recording(() =>
+      Response.json({
+        ok: true,
+        messages: [{ ts: '1', text: 'Hello', user: 'U1', private: 'not requested' }],
+        response_metadata: { next_cursor: 'hidden' },
+        has_more: true,
+      }),
     );
-    expect(result).toEqual({ messages: [{ ts: '1', text: 'Hello', user: 'U1' }], hasMore: true });
+    expect(await call('slack', 'messages.read', envelope('slack'), send)).toEqual({
+      messages: [{ ts: '1', text: 'Hello', user: 'U1' }],
+      hasMore: true,
+    });
+    const url = new URL(String(requests[0]?.url));
+    expect(url.pathname).toBe('/api/conversations.history');
+    expect(url.searchParams.get('channel')).toBe('resource-123');
   });
   it('reads Discord channels with a bot token and returns only requested message fields', async () => {
-    const discord = {
-      ...context('discord'),
-      method: 'apiKey' as const,
-      operation: 'messages.read',
-      limit: 2,
-    };
-    const request = buildProviderRequest(discord);
-    expect(request.url).toBe('https://discord.com/api/v10/channels/resource-123/messages?limit=2');
-    expect(() => buildProviderRequest({ ...discord, method: 'bearer' })).toThrow(
-      'unsupported_authentication',
+    const discord = { ...envelope('discord'), limit: 2 };
+    const { requests, send } = recording(() =>
+      Response.json([
+        {
+          id: '1',
+          content: 'Roll for initiative',
+          timestamp: '2026-09-24T00:00:00Z',
+          type: 0,
+          author: {
+            id: 'U1',
+            username: 'dm',
+            global_name: 'Dungeon Master',
+            email: 'hidden@example.com',
+          },
+          attachments: [{ url: 'https://cdn.discordapp.com/private' }],
+        },
+        {
+          id: '2',
+          content: 'Nat 20',
+          timestamp: '2026-09-24T00:00:01Z',
+          type: 0,
+          author: { id: 'U2', username: 'rogue' },
+        },
+      ]),
     );
-    const result = await executeProvider(
-      {
-        send: async () =>
-          Response.json([
-            {
-              id: '1',
-              content: 'Roll for initiative',
-              timestamp: '2026-09-24T00:00:00Z',
-              type: 0,
-              author: {
-                id: 'U1',
-                username: 'dm',
-                global_name: 'Dungeon Master',
-                email: 'hidden@example.com',
-              },
-              attachments: [{ url: 'https://cdn.discordapp.com/private' }],
-            },
-            {
-              id: '2',
-              content: 'Nat 20',
-              timestamp: '2026-09-24T00:00:01Z',
-              type: 0,
-              author: { id: 'U2', username: 'rogue' },
-            },
-          ]),
-      },
-      discord,
+    const result = await call('discord', 'messages.read', discord, send, { method: 'apiKey' });
+    expect(requests[0]?.url).toBe(
+      'https://discord.com/api/v10/channels/resource-123/messages?limit=2',
     );
+    expect(acceptedCredentialMethods('discord')).toEqual(['apiKey']);
     expect(result).toEqual({
       messages: [
         {
@@ -221,43 +321,71 @@ describe('integration transports', () => {
       hasMore: true,
     });
     await expect(
-      executeProvider(
-        { send: async () => new Response('private-provider-token', { status: 401 }) },
+      call(
+        'discord',
+        'messages.read',
         discord,
+        async () => new Response('private-provider-token', { status: 401 }),
+        { method: 'apiKey' },
       ),
     ).rejects.toThrow('provider_authentication_expired');
   });
   it('normalizes authentication, rate-limit, and provider error bodies without exposing secrets', async () => {
     for (const status of [401, 403, 429, 500])
       await expect(
-        executeProvider(
-          { send: async () => new Response('private-provider-token', { status }) },
-          context('drive'),
+        call(
+          'drive',
+          'files.read',
+          envelope('drive'),
+          async () => new Response('private-provider-token', { status }),
         ),
       ).rejects.toThrow(/^provider_/);
     await expect(
-      executeProvider(
-        { send: async () => Response.json({ ok: false, error: 'private-provider-token' }) },
-        context('slack'),
+      call('slack', 'conversations.read', envelope('slack'), async () =>
+        Response.json({ ok: false, error: 'private-provider-token' }),
       ),
     ).rejects.toThrow('provider_access_denied');
     await expect(
-      executeProvider(
-        { send: async () => Response.json({ errors: [{ message: 'private-provider-token' }] }) },
-        context('linear'),
+      call('linear', 'issues.read', envelope('linear'), async () =>
+        Response.json({ errors: [{ message: 'private-provider-token' }] }),
       ),
     ).rejects.toThrow('provider_failed');
   });
   it('bounds upstream responses and rejects malformed JSON', async () => {
     await expect(
-      executeProvider(
-        { send: async () => new Response('x'.repeat(1024 * 1024 + 1)) },
-        context('drive'),
+      call(
+        'drive',
+        'files.read',
+        envelope('drive'),
+        async () => new Response('x'.repeat(1024 * 1024 + 1)),
       ),
     ).rejects.toThrow('provider_response_too_large');
     await expect(
-      executeProvider({ send: async () => new Response('not-json') }, context('drive')),
+      call('drive', 'files.read', envelope('drive'), async () => new Response('not-json')),
     ).rejects.toThrow('provider_invalid_response');
+  });
+  it('builds Jira, Confluence and Teams paths from the stored configuration and metadata', async () => {
+    const cloudId = Bun.randomUUIDv7();
+    const teamId = Bun.randomUUIDv7();
+    const { requests, send } = recording();
+    await call('jira', 'issues.read', { ...envelope('jira'), configuration: { cloudId } }, send);
+    await call(
+      'confluence',
+      'pages.read',
+      { ...envelope('confluence'), configuration: { cloudId } },
+      send,
+    );
+    await call(
+      'teams',
+      'messages.read',
+      { ...envelope('teams'), resource: { ...envelope('teams').resource, metadata: { teamId } } },
+      send,
+    ).catch(() => null);
+    expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
+      `/ex/jira/${cloudId}/rest/api/3/issue/resource-123`,
+      `/ex/confluence/${cloudId}/wiki/api/v2/pages/resource-123`,
+      `/v1.0/teams/${teamId}/channels/resource-123/messages`,
+    ]);
   });
   it('exposes chorus resource externalId handles to Signet holders', () => {
     const chorus = providers.find((item) => item.key === 'chorus');

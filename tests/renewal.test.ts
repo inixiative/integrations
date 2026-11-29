@@ -213,5 +213,14 @@ describe('OAuth refresh transports', () => {
         { integrationFamily: 'google', secret },
       ),
     ).rejects.toThrow('renewal_outcome_unknown');
+    await expect(
+      refreshProviderCredential(
+        {
+          send: async () =>
+            Response.json({ access_token: 'new', expires_in: 60, padding: 'x'.repeat(128 * 1024) }),
+        },
+        { integrationFamily: 'google', secret },
+      ),
+    ).rejects.toThrow('renewal_outcome_unknown');
   });
 });
