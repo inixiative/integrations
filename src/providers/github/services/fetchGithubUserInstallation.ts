@@ -1,5 +1,5 @@
 import type { ApiClient } from '@inixiative/api-client';
-import { iterateRequestPages } from '@inixiative/api-client/http/pagination';
+import { iterateApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { githubInstallationSchema } from '../auth/githubInstallationSchema';
 import { listGithubUserInstallationPage } from '../auth/listGithubUserInstallationPage';
@@ -10,12 +10,11 @@ export const fetchGithubUserInstallation = async (
   { installationId }: { installationId: string },
   options?: ApiOperationOptions,
 ) => {
-  const pages = iterateRequestPages(
-    githubPagination,
-    (page) => listGithubUserInstallationPage(client, page, options),
-    { path: 'user/installations' },
-    { keys: { data: 'installations' }, maxPages: 10 },
-  );
+  const pages = iterateApiPages(githubPagination, {
+    keys: { data: 'installations' },
+    maxPages: 10,
+    fetchPage: (query) => listGithubUserInstallationPage(client, { query }, options),
+  });
   for await (const { items } of pages)
     for (const candidate of items) {
       const installation = githubInstallationSchema.safeParse(candidate);

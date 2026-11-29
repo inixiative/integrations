@@ -8,7 +8,7 @@ import { githubPermissionScopes } from '../providers/github/auth/githubPermissio
 import { githubApiBaseUrl } from '../providers/github/githubApiBaseUrl';
 import type { CredentialClient } from './credentialClient';
 import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
-import { sendRenewal } from './sendRenewal';
+import { renewalError } from './renewalError';
 
 type ClientCredentials = NonNullable<CredentialSecret['clientCredentials']>;
 
@@ -43,12 +43,12 @@ export const mintProviderCredential = async (
   const installationId = clientCredentials.subjectId;
   if (provider !== 'githubOrganization' || !installationId || !app || !('privateKey' in app))
     throw new ApiError('renewal_unsupported', 409);
-  const data = await sendRenewal(send, (watched) =>
-    createGithubInstallationToken(
-      { baseUrl: githubApiBaseUrl, auth: githubAppAuth(app), send: watched },
-      { installationId },
-      { timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS, ...options },
-    ),
-  );
+  const data = await createGithubInstallationToken(
+    { baseUrl: githubApiBaseUrl, auth: githubAppAuth(app), send },
+    { installationId },
+    { timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS, ...options },
+  ).catch((error: unknown) => {
+    throw renewalError(error);
+  });
   return mintedSecret(clientCredentials, data);
 };

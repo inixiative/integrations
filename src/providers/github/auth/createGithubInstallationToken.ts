@@ -6,6 +6,7 @@ export const createGithubInstallationToken = makeApiOperation({
   key: 'app.installations.accessTokens.create',
   idempotent: false,
   response: 'json',
+  responseLimitBytes: 128 * 1024,
   input: z.strictObject({ installationId: z.string().min(1) }),
   toRequest: ({ installationId }) => ({
     path: 'app/installations/:installationId/access_tokens',

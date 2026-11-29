@@ -136,6 +136,7 @@ describe('integration transports', () => {
         const [request] = requests;
         if (!request) throw new Error(`${definition.key} ${key} sent nothing`);
         expect(new URL(request.url).hostname).toBe(hosts[definition.key] ?? '');
+        expect(request.url).toStartWith(findProvider(definition.key)?.apiBaseUrl ?? '-');
         expect(request.redirect).toBe('error');
         expect(request.url).not.toContain('private-provider-token');
         expect(request.headers.get('authorization')).toBe(
@@ -184,6 +185,43 @@ describe('integration transports', () => {
         token: 'token\r\nX-Extra: bad',
       }),
     ).rejects.toThrow('unsupported_authentication');
+    expect(requests).toHaveLength(0);
+  });
+  it('never sends a token outside the provider’s base URL, whatever the stored resource holds', async () => {
+    const { requests, send } = recording();
+    const escapes = ['../../x', '..', '.', 'x/../../y', '//evil.test/x', '%2e%2e', 'x\\..\\y'];
+    for (const [provider, key] of [
+      ['drive', 'files.read'],
+      ['notion', 'blocks.read'],
+      ['discord', 'messages.read'],
+      ['gmail', 'messages.read'],
+    ] as const)
+      for (const externalId of escapes) {
+        const base = envelope(provider, provider === 'gmail' ? 'message' : undefined);
+        await expect(
+          call(provider, key, { ...base, resource: { ...base.resource, externalId } }, send),
+        ).rejects.toThrow('invalid_request');
+      }
+    for (const fullName of ['inixiative/..', '../kingdom', 'inixiative/../../x', 'a/b/c'])
+      await expect(
+        call(
+          'githubOrganization',
+          'blobs.read',
+          {
+            ...envelope('githubOrganization'),
+            resource: { ...envelope('githubOrganization').resource, metadata: { fullName } },
+          },
+          send,
+        ),
+      ).rejects.toThrow('invalid_request');
+    await expect(
+      call(
+        'jira',
+        'issues.read',
+        { ...envelope('jira'), configuration: { cloudId: '../../x' } },
+        send,
+      ),
+    ).rejects.toThrow('invalid_request');
     expect(requests).toHaveLength(0);
   });
   it('uses variables for Linear IDs and keeps API-key authentication provider-specific', async () => {

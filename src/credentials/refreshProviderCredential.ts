@@ -21,9 +21,9 @@ import { CODEX_TOKEN_URL } from './codexTokenUrl';
 import type { CredentialClient } from './credentialClient';
 import { mintProviderCredential } from './mintProviderCredential';
 import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
+import { renewalError } from './renewalError';
 import type { RenewalOwner } from './renewalOwner';
 import { requestOauthToken } from './requestOauthToken';
-import { sendRenewal } from './sendRenewal';
 
 const secondsUntilJwtExpiry = (token: string) => {
   const exp = z.number().int().positive().safeParse(jwtClaims(token)?.exp);
@@ -176,12 +176,12 @@ export const refreshProviderCredential = async (
       options,
     );
   const { tokenUrl, auth, ...request } = refreshRequest(provider, secret, client.app);
-  const data = await sendRenewal(client.send, (send) =>
-    requestOauthToken({ baseUrl: tokenUrl, auth, send }, request, {
-      timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS,
-      ...options,
-    }),
-  );
+  const data = await requestOauthToken({ baseUrl: tokenUrl, auth, send: client.send }, request, {
+    timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS,
+    ...options,
+  }).catch((error: unknown) => {
+    throw renewalError(error);
+  });
   try {
     return refreshedSecret(provider, secret, data);
   } catch (error) {

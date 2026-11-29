@@ -1,6 +1,6 @@
 import type { ApiClient } from '@inixiative/api-client';
 import { ApiError } from '@inixiative/api-client';
-import { fetchAllGraphqlPages } from '@inixiative/api-client/graphql';
+import { collectPages, iterateApiPages } from '@inixiative/api-client/http/pagination';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { listLinearWebhookPage } from '../events/listLinearWebhookPage';
@@ -20,12 +20,18 @@ const webhooksSchema = z.array(
 
 export const listLinearWebhooks = async (client: ApiClient, options?: ApiOperationOptions) => {
   const webhooks = webhooksSchema.parse(
-    await fetchAllGraphqlPages(
-      linearPagination,
-      (page) => listLinearWebhookPage(client, page, options),
-      { query: listLinearWebhookPage.definition.key, variables: {} },
+    await collectPages(
+      (walk) =>
+        iterateApiPages(linearPagination, {
+          ...walk,
+          keys: {
+            data: 'webhooks.nodes',
+            nextCursor: 'webhooks.pageInfo.endCursor',
+            hasMore: 'webhooks.pageInfo.hasNextPage',
+          },
+          fetchPage: (variables) => listLinearWebhookPage(client, { variables }, options),
+        }),
       {
-        connection: 'webhooks',
         maxPages: 40,
         onCapped: () => {
           throw new ApiError('provider_invalid_response');

@@ -11,6 +11,7 @@ export const requestOauthToken = makeApiOperation({
   key: 'oauth.token',
   idempotent: false,
   response: 'json',
+  responseLimitBytes: 128 * 1024,
   input: inputSchema,
   toRequest: ({ encoding, fields, headers }) => ({
     path: '',
