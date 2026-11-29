@@ -5,7 +5,6 @@ const kind = 'team';
 
 export const linearTeam = {
   kind,
-  operations: [],
   events: declaredOperations(
     {
       'events.Issue.create': 'Receive issues created in this team',

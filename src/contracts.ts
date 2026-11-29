@@ -1,3 +1,5 @@
+import type { ApiClient } from '@inixiative/api-client';
+import type { AnyApiOperation, ApiOperationOptions } from '@inixiative/api-client/operation';
 import { type IntegrationEvent, operationKeySchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
 
@@ -95,6 +97,7 @@ export const providerDefinitionSchema = z
     name: z.string(),
     documentationUrl: z.url(),
     authMethods: z.array(authMethodSchema),
+    apiBaseUrl: z.url({ protocol: /^https$/ }).optional(),
     operations: z.array(catalogOperationSchema),
     inbound: z.boolean().optional(),
     delivery: z.literal('installationSocket').optional(),
@@ -115,13 +118,27 @@ export type ProviderDefinition = z.infer<typeof providerDefinitionSchema> & {
   syncedResourceKinds?: string[];
   holderHandleKinds?: string[];
 };
-export type ProviderContext = {
-  provider: Provider;
-  configuration: unknown;
+export type CatalogOperationMeta = Omit<z.infer<typeof catalogOperationSchema>, 'key'>;
+export type ProviderOperationInput = {
   resource: { kind: string; externalId: string; metadata: unknown };
-  operation: string;
-  input: Record<string, unknown>;
+  configuration: unknown;
   limit: number;
-  method: z.infer<typeof credentialMethodSchema>;
-  secret: z.infer<typeof credentialSecretSchema>;
+  input: Record<string, unknown>;
+};
+export type ProviderOperations = Record<
+  string,
+  AnyApiOperation & { readonly definition: { meta?: CatalogOperationMeta } }
+>;
+export type ProviderOperation = {
+  (
+    client: ApiClient,
+    input: ProviderOperationInput | ProviderOperationInput[],
+    options?: ApiOperationOptions,
+  ): Promise<unknown>;
+  readonly definition: {
+    key: string;
+    idempotent: boolean;
+    meta?: CatalogOperationMeta;
+    batch?: { maxItems: number };
+  };
 };

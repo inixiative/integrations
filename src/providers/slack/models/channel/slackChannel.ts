@@ -10,20 +10,6 @@ const events = {
 
 export const slackChannel = {
   kind,
-  operations: [
-    {
-      key: 'conversations.read',
-      name: 'Read channel details',
-      resourceKind: kind,
-      requiredScopes: ['channels:read or groups:read'],
-    },
-    {
-      key: 'messages.read',
-      name: 'Read channel messages',
-      resourceKind: kind,
-      requiredScopes: ['channels:history or groups:history'],
-    },
-  ],
   events: [
     ...declaredOperations(events, kind, ['channels:history'], ['events.message.channels']),
     ...declaredOperations(events, kind, ['app_mentions:read'], ['events.app_mention']),

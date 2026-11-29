@@ -1,36 +1,16 @@
 import { ApiError } from '@inixiative/api-client';
+import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
-import {
-  type CredentialSecret,
-  credentialSecretSchema,
-  type OAuthClient,
-  type SigningClient,
-} from '../contracts';
-import { githubAppJwt } from '../providers/github/auth/githubAppJwt';
+import { type CredentialSecret, credentialSecretSchema } from '../contracts';
+import { createGithubInstallationToken } from '../providers/github/auth/createGithubInstallationToken';
+import { githubAppAuth } from '../providers/github/auth/githubAppAuth';
 import { githubPermissionScopes } from '../providers/github/auth/githubPermissionScopes';
-import { githubRequestHeaders } from '../providers/github/githubRequestHeaders';
+import { githubApiBaseUrl } from '../providers/github/githubApiBaseUrl';
 import type { CredentialClient } from './credentialClient';
-import { fetchRenewalResponse } from './fetchRenewalResponse';
-import type { RenewalRequest } from './renewalRequest';
+import { PROVIDER_EXCHANGE_TIMEOUT_MS } from './providerExchangeTimeoutMs';
+import { sendRenewal } from './sendRenewal';
 
 type ClientCredentials = NonNullable<CredentialSecret['clientCredentials']>;
-
-const mintRequest = async (
-  provider: string,
-  clientCredentials: ClientCredentials,
-  client?: OAuthClient | SigningClient,
-): Promise<RenewalRequest> => {
-  const subjectId = clientCredentials.subjectId;
-  if (provider !== 'githubOrganization' || !subjectId || !client || !('privateKey' in client))
-    throw new ApiError('renewal_unsupported', 409);
-  const headers = githubRequestHeaders(new Headers(), await githubAppJwt(client));
-  headers.set('Content-Type', 'application/json');
-  return {
-    url: `https://api.github.com/app/installations/${encodeURIComponent(subjectId)}/access_tokens`,
-    headers,
-    body: JSON.stringify({ permissions: { contents: 'read' } }),
-  };
-};
 
 const mintedSecret = (clientCredentials: ClientCredentials, data: Record<string, unknown>) => {
   const minted = z
@@ -49,20 +29,26 @@ const mintedSecret = (clientCredentials: ClientCredentials, data: Record<string,
     .safeParse(Math.floor((Date.parse(minted.data.expires_at) - Date.now()) / 1000));
   if (!expiresIn.success) throw new ApiError('renewal_outcome_unknown', 409);
   return {
-    secret: credentialSecretSchema.parse({
-      token: minted.data.token,
-      clientCredentials,
-    }),
+    secret: credentialSecretSchema.parse({ token: minted.data.token, clientCredentials }),
     expiresIn: expiresIn.data,
     scopes: githubPermissionScopes(minted.data.permissions),
   };
 };
 
 export const mintProviderCredential = async (
-  { app, send = fetch }: CredentialClient,
+  { app, send }: CredentialClient,
   { provider, clientCredentials }: { provider: string; clientCredentials: ClientCredentials },
-) =>
-  mintedSecret(
-    clientCredentials,
-    await fetchRenewalResponse(send, await mintRequest(provider, clientCredentials, app)),
+  options?: ApiOperationOptions,
+) => {
+  const installationId = clientCredentials.subjectId;
+  if (provider !== 'githubOrganization' || !installationId || !app || !('privateKey' in app))
+    throw new ApiError('renewal_unsupported', 409);
+  const data = await sendRenewal(send, (watched) =>
+    createGithubInstallationToken(
+      { baseUrl: githubApiBaseUrl, auth: githubAppAuth(app), send: watched },
+      { installationId },
+      { timeoutMs: PROVIDER_EXCHANGE_TIMEOUT_MS, ...options },
+    ),
   );
+  return mintedSecret(clientCredentials, data);
+};

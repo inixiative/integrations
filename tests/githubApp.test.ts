@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'bun:test';
 import { createHmac, generateKeyPairSync } from 'node:crypto';
+import { bearerAuth } from '@inixiative/api-client/operation';
 import { decodeJwt, decodeProtectedHeader, importSPKI, jwtVerify } from 'jose';
 import type { SigningClient } from '../src/contracts';
 import { refreshProviderCredential } from '../src/credentials/refreshProviderCredential';
 import { validateCredentialSecret } from '../src/credentials/validateCredentialSecret';
 import { fetchGithubAppInstallation } from '../src/providers/github/auth/fetchGithubAppInstallation';
+import { fetchGithubAppInstallUrl } from '../src/providers/github/auth/fetchGithubAppInstallUrl';
 import { fetchGithubOrganizationRole } from '../src/providers/github/auth/fetchGithubOrganizationRole';
-import { fetchGithubUserInstallation } from '../src/providers/github/auth/fetchGithubUserInstallation';
-import { githubAppInstallUrl } from '../src/providers/github/auth/githubAppInstallUrl';
+import { githubAppAuth } from '../src/providers/github/auth/githubAppAuth';
 import { githubAppJwt } from '../src/providers/github/auth/githubAppJwt';
 import { verifyGithubSignature } from '../src/providers/github/events/verifyGithubSignature';
-import { listInstallationRepositories } from '../src/providers/github/models/repository/listInstallationRepositories';
+import { githubApiBaseUrl } from '../src/providers/github/githubApiBaseUrl';
+import { fetchGithubUserInstallation } from '../src/providers/github/services/fetchGithubUserInstallation';
+import { listInstallationRepositories } from '../src/providers/github/services/listInstallationRepositories';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const app: SigningClient = {
@@ -29,6 +32,16 @@ const installation = (
   app_id: 123456,
   account: { id: 9000 + id, login: `org-${id}`, type: accountType },
   suspended_at: suspendedAt,
+});
+const asToken = (token: string, send: (request: Request) => Promise<Response>) => ({
+  baseUrl: githubApiBaseUrl,
+  auth: bearerAuth(async () => token),
+  send,
+});
+const asApp = (send: (request: Request) => Promise<Response>) => ({
+  baseUrl: githubApiBaseUrl,
+  auth: githubAppAuth(app),
+  send,
 });
 const minted = { token: 'ghs_installation-token', expires_at: '' };
 const inAnHour = () => new Date(Date.now() + 3600_000).toISOString();
@@ -140,24 +153,22 @@ describe('Kingdom GitHub App', () => {
       [{ id: 500, full_name: 'Org/Last.repo' }],
     ];
     const seen: string[] = [];
-    const names = await listInstallationRepositories({
-      token: 'ghs_token',
-      send: async (request) => {
+    const names = await listInstallationRepositories(
+      asToken('ghs_token', async (request) => {
         seen.push(request.url);
         expect(request.headers.get('authorization')).toBe('Bearer ghs_token');
         const page = Number(new URL(request.url).searchParams.get('page'));
         return Response.json({ total_count: 101, repositories: pages[page - 1] });
-      },
-    });
+      }),
+    );
     expect(seen).toHaveLength(2);
     expect(names).toHaveLength(101);
     expect(names[0]).toEqual({ id: '1', fullName: 'org/repo-0' });
     expect(names.at(-1)).toEqual({ id: '500', fullName: 'org/last.repo' });
     await expect(
-      listInstallationRepositories({
-        token: 'ghs_token',
-        send: async () => Response.json({ total_count: 1001, repositories: [] }),
-      }),
+      listInstallationRepositories(
+        asToken('ghs_token', async () => Response.json({ total_count: 1001, repositories: [] })),
+      ),
     ).rejects.toThrow('too_many_repositories');
   });
 
@@ -168,35 +179,30 @@ describe('Kingdom GitHub App', () => {
     };
     expect(
       (
-        await fetchGithubUserInstallation(
-          { token: 'ghu_user', send: userInstallations },
-          { installationId: '77' },
-        )
+        await fetchGithubUserInstallation(asToken('ghu_user', userInstallations), {
+          installationId: '77',
+        })
       )?.id,
     ).toBe(77);
     expect(
-      await fetchGithubUserInstallation(
-        { token: 'ghu_user', send: userInstallations },
-        { installationId: '78' },
-      ),
+      await fetchGithubUserInstallation(asToken('ghu_user', userInstallations), {
+        installationId: '78',
+      }),
     ).toBeNull();
     expect(
       (
         await fetchGithubAppInstallation(
-          {
-            app,
-            send: async (request) => {
-              expect(request.url).toBe('https://api.github.com/app/installations/77');
-              return Response.json(installation(77, 'Organization', '2026-11-01T00:00:00Z'));
-            },
-          },
+          asApp(async (request) => {
+            expect(request.url).toBe('https://api.github.com/app/installations/77');
+            return Response.json(installation(77, 'Organization', '2026-11-01T00:00:00Z'));
+          }),
           { installationId: '77' },
         )
       )?.suspended_at,
     ).toBe('2026-11-01T00:00:00Z');
     expect(
       await fetchGithubAppInstallation(
-        { app, send: async () => new Response('{}', { status: 404 }) },
+        asApp(async () => new Response('{}', { status: 404 })),
         { installationId: '77' },
       ),
     ).toBeNull();
@@ -212,43 +218,52 @@ describe('Kingdom GitHub App', () => {
       };
     expect(
       await fetchGithubOrganizationRole(
-        { token: 'ghu_user', send: membership({ state: 'active', role: 'admin' }) },
+        asToken('ghu_user', membership({ state: 'active', role: 'admin' })),
         { organizationLogin: 'acme' },
       ),
     ).toBe('admin');
     expect(
       await fetchGithubOrganizationRole(
-        { token: 'ghu_user', send: membership({ state: 'active', role: 'member' }) },
+        asToken('ghu_user', membership({ state: 'active', role: 'member' })),
         { organizationLogin: 'acme' },
       ),
     ).toBe('member');
     expect(
       await fetchGithubOrganizationRole(
-        { token: 'ghu_user', send: membership({ state: 'pending', role: 'admin' }) },
+        asToken('ghu_user', membership({ state: 'pending', role: 'admin' })),
         { organizationLogin: 'acme' },
       ),
     ).toBeNull();
     expect(
-      await fetchGithubOrganizationRole(
-        { token: 'ghu_user', send: membership({}, 404) },
-        { organizationLogin: 'acme' },
-      ),
+      await fetchGithubOrganizationRole(asToken('ghu_user', membership({}, 404)), {
+        organizationLogin: 'acme',
+      }),
     ).toBeNull();
     expect(
-      await fetchGithubOrganizationRole(
-        { token: 'ghu_user', send: membership({}, 403) },
+      await fetchGithubOrganizationRole(asToken('ghu_user', membership({}, 403)), {
+        organizationLogin: 'acme',
+      }),
+    ).toBeNull();
+  });
+
+  it('answers a rate-limited membership read as a rate limit, never as no role', async () => {
+    await expect(
+      fetchGithubOrganizationRole(
+        asToken('ghu_user', async () =>
+          Response.json(
+            { message: 'API rate limit exceeded' },
+            { status: 403, headers: { 'x-ratelimit-remaining': '0', 'retry-after': '30' } },
+          ),
+        ),
         { organizationLogin: 'acme' },
       ),
-    ).toBeNull();
+    ).rejects.toMatchObject({ code: 'provider_rate_limited', retryAfterMs: 30000 });
   });
 
   it('builds the install link from the App’s own page, carrying the state', async () => {
     const url = new URL(
-      await githubAppInstallUrl(
-        {
-          app,
-          send: async () => Response.json({ html_url: 'https://github.com/apps/kingdom-test' }),
-        },
+      await fetchGithubAppInstallUrl(
+        asApp(async () => Response.json({ html_url: 'https://github.com/apps/kingdom-test' })),
         { state: 'state-123' },
       ),
     );
@@ -256,8 +271,8 @@ describe('Kingdom GitHub App', () => {
       'https://github.com/apps/kingdom-test/installations/new?state=state-123',
     );
     await expect(
-      githubAppInstallUrl(
-        { app, send: async () => Response.json({ html_url: 'https://evil.test/apps/kingdom' }) },
+      fetchGithubAppInstallUrl(
+        asApp(async () => Response.json({ html_url: 'https://evil.test/apps/kingdom' })),
         { state: 'state-123' },
       ),
     ).rejects.toThrow();

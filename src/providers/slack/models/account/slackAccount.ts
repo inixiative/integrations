@@ -4,7 +4,6 @@ import type { ProviderModel } from '../../../../catalog/providerModel';
 
 export const slackAccount = {
   kind: accountResourceKind,
-  operations: [],
   events: declaredOperations(
     { 'events.message.im': 'Receive the direct messages of this Slack account' },
     accountResourceKind,

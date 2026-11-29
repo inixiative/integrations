@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { listUserRepositories } from '../src/providers/github/models/repository/listUserRepositories';
+import { bearerAuth } from '@inixiative/api-client/operation';
+import { githubApiBaseUrl } from '../src/providers/github/githubApiBaseUrl';
+import { listUserRepositories } from '../src/providers/github/services/listUserRepositories';
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
@@ -22,7 +24,11 @@ describe('listUserRepositories', () => {
         repositories: repositories.slice((page - 1) * 100, page * 100),
       });
     };
-    const listed = await listUserRepositories({ token: 'token', send });
+    const listed = await listUserRepositories({
+      baseUrl: githubApiBaseUrl,
+      auth: bearerAuth(async () => 'token'),
+      send,
+    });
     expect(listed).toHaveLength(150);
     expect(listed[149]).toEqual({ id: '150', fullName: 'acme/repo-150' });
     expect(asked).toEqual([

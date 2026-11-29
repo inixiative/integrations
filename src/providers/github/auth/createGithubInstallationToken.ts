@@ -1,0 +1,18 @@
+import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { githubRequestHeaders } from '../githubRequestHeaders';
+
+export const createGithubInstallationToken = makeApiOperation({
+  key: 'app.installations.accessTokens.create',
+  idempotent: false,
+  response: 'json',
+  input: z.strictObject({ installationId: z.string().min(1) }),
+  toRequest: ({ installationId }) => ({
+    path: 'app/installations/:installationId/access_tokens',
+    method: 'POST',
+    params: { installationId },
+    headers: githubRequestHeaders,
+    body: { permissions: { contents: 'read' } },
+  }),
+  parse: ({ body }) => z.record(z.string(), z.unknown()).parse(body),
+});
