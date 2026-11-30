@@ -8,5 +8,6 @@ export const googleIntegrationFamily: IntegrationFamilyDefinition = {
   oauth: {
     authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     tokenUrl: 'https://oauth2.googleapis.com/token',
+    refreshTokenRotates: false,
   },
 };
