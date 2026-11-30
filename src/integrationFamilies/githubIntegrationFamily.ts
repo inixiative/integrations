@@ -8,5 +8,6 @@ export const githubIntegrationFamily: IntegrationFamilyDefinition = {
   oauth: {
     authorizeUrl: 'https://github.com/login/oauth/authorize',
     tokenUrl: 'https://github.com/login/oauth/access_token',
+    refreshTokenRotates: true,
   },
 };

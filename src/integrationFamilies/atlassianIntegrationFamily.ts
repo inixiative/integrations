@@ -8,5 +8,6 @@ export const atlassianIntegrationFamily: IntegrationFamilyDefinition = {
   oauth: {
     authorizeUrl: 'https://auth.atlassian.com/authorize',
     tokenUrl: 'https://auth.atlassian.com/oauth/token',
+    refreshTokenRotates: true,
   },
 };

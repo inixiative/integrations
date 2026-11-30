@@ -83,7 +83,9 @@ export const integrationFamilyDefinitionSchema = z
     name: z.string(),
     documentationUrl: z.url(),
     authMethods: z.array(credentialMethodSchema),
-    oauth: z.object({ authorizeUrl: z.url(), tokenUrl: z.url() }).optional(),
+    oauth: z
+      .object({ authorizeUrl: z.url(), tokenUrl: z.url(), refreshTokenRotates: z.boolean() })
+      .optional(),
   })
   .refine((definition) => !definition.authMethods.includes('oauth2') || definition.oauth, {
     message: 'an integration family with oauth2 auth needs its OAuth endpoints',
@@ -102,6 +104,7 @@ export const providerDefinitionSchema = z
     subscription: z.boolean().optional(),
     integrationFamily: integrationFamilySchema.optional(),
     oauthScopes: z.array(z.string()).optional(),
+    refreshTokenRotates: z.boolean().optional(),
   })
   .refine(
     (definition) =>
