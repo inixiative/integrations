@@ -30,13 +30,13 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@inixiative/api-client": "^0.2.4",
-    "@inixiative/signet": "^0.29.0",
+    "@inixiative/api-client": "^0.2.8",
+    "@inixiative/signet": "^0.30.0",
     "jose": "^6.2.3"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
-    "@inixiative/config": "^0.5.258",
+    "@inixiative/config": "^0.5.259",
     "@types/bun": "1.4.4",
     "lefthook": "2.1.9",
     "typescript": "6.0.3",
