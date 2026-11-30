@@ -20,14 +20,14 @@ const mintedSecret = (clientCredentials: ClientCredentials, data: Record<string,
       permissions: z.record(z.string(), z.string()).default({}),
     })
     .safeParse(data);
-  if (!minted.success) throw new ApiError('renewal_outcome_unknown', 409);
+  if (!minted.success) throw new ApiError('renewal_answer_unreadable', 409);
   const expiresIn = z
     .number()
     .int()
     .positive()
     .max(31536000)
     .safeParse(Math.floor((Date.parse(minted.data.expires_at) - Date.now()) / 1000));
-  if (!expiresIn.success) throw new ApiError('renewal_outcome_unknown', 409);
+  if (!expiresIn.success) throw new ApiError('renewal_answer_unreadable', 409);
   return {
     secret: credentialSecretSchema.parse({ token: minted.data.token, clientCredentials }),
     expiresIn: expiresIn.data,

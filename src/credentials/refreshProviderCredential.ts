@@ -27,7 +27,7 @@ import { requestOauthToken } from './requestOauthToken';
 
 const secondsUntilJwtExpiry = (token: string) => {
   const exp = z.number().int().positive().safeParse(jwtClaims(token)?.exp);
-  if (!exp.success) throw new ApiError('renewal_outcome_unknown', 409);
+  if (!exp.success) throw new ApiError('renewal_answer_unreadable', 409);
   return z
     .number()
     .int()
@@ -137,7 +137,7 @@ const refreshedSecret = (
       ...(typeof data.id_token === 'string' ? { idToken: data.id_token } : {}),
     },
   });
-  if (!refreshed.success) throw new ApiError('renewal_outcome_unknown', 409);
+  if (!refreshed.success) throw new ApiError('renewal_answer_unreadable', 409);
   if (
     [
       'slack',
@@ -151,14 +151,14 @@ const refreshedSecret = (
     ].includes(provider) &&
     !data.refresh_token
   )
-    throw new ApiError('renewal_outcome_unknown', 409);
+    throw new ApiError('renewal_answer_unreadable', 409);
   const expiresIn =
     provider === 'notion' && data.expires_in === undefined
       ? null
       : provider === 'codex' && data.expires_in === undefined
         ? secondsUntilJwtExpiry(refreshed.data.token)
         : z.number().int().positive().max(31536000).safeParse(data.expires_in).data;
-  if (expiresIn === undefined) throw new ApiError('renewal_outcome_unknown', 409);
+  if (expiresIn === undefined) throw new ApiError('renewal_answer_unreadable', 409);
   return { secret: refreshed.data, expiresIn };
 };
 
@@ -186,6 +186,6 @@ export const refreshProviderCredential = async (
     return refreshedSecret(provider, secret, data);
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError('renewal_outcome_unknown', 409);
+    throw new ApiError('renewal_answer_unreadable', 409);
   }
 };
