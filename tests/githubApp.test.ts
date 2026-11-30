@@ -114,7 +114,7 @@ describe('Kingdom GitHub App', () => {
         },
         { provider: 'githubOrganization', secret },
       ),
-    ).rejects.toThrow('renewal_outcome_unknown');
+    ).rejects.toThrow('renewal_answer_unreadable');
     for (const [provider, client] of [
       ['githubOrganization', undefined],
       ['githubOrganization', { clientId: 'a', clientSecret: 'b' }],

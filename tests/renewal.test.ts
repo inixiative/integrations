@@ -139,13 +139,13 @@ describe('OAuth refresh transports', () => {
         { send: async () => Response.json({ ok: true, access_token: 'new', expires_in: 3600 }) },
         { provider: 'slack', secret },
       ),
-    ).rejects.toThrow('renewal_outcome_unknown');
+    ).rejects.toThrow('renewal_answer_unreadable');
     await expect(
       refreshProviderCredential(
         { send: async () => Response.json({ access_token: 'new', expires_in: -1 }) },
         { integrationFamily: 'google', secret },
       ),
-    ).rejects.toThrow('renewal_outcome_unknown');
+    ).rejects.toThrow('renewal_answer_unreadable');
     expect(() => validateCredentialSecret('bearer', secret, 'slack')).toThrow();
     expect(() => validateCredentialSecret('oauth2', { token: 'only-access' }, 'slack')).toThrow();
     expect(() =>
@@ -212,7 +212,7 @@ describe('OAuth refresh transports', () => {
         { send: async () => new Response('x'.repeat(128 * 1024 + 1)) },
         { integrationFamily: 'google', secret },
       ),
-    ).rejects.toThrow('renewal_outcome_unknown');
+    ).rejects.toThrow('renewal_answer_unreadable');
     await expect(
       refreshProviderCredential(
         {
@@ -221,6 +221,6 @@ describe('OAuth refresh transports', () => {
         },
         { integrationFamily: 'google', secret },
       ),
-    ).rejects.toThrow('renewal_outcome_unknown');
+    ).rejects.toThrow('renewal_answer_unreadable');
   });
 });
