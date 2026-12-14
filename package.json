@@ -31,7 +31,7 @@
   "license": "MIT",
   "dependencies": {
     "@inixiative/api-client": "^0.2.8",
-    "@inixiative/signet": "^0.32.0",
+    "@inixiative/signet": "^0.34.0",
     "jose": "^6.2.3"
   },
   "devDependencies": {
