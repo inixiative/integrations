@@ -34,5 +34,6 @@ export const providerOperations: Record<Provider, ProviderOperationSet> = {
   render: {},
   claude: {},
   codex: {},
+  gemini: {},
   muse: {},
 };

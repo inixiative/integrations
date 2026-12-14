@@ -8,6 +8,7 @@ import { confluenceProvider } from '../providers/confluence/confluenceProvider';
 import { discordProvider } from '../providers/discord/discordProvider';
 import { driveProvider } from '../providers/drive/driveProvider';
 import { foundryProvider } from '../providers/foundry/foundryProvider';
+import { geminiProvider } from '../providers/gemini/geminiProvider';
 import { geminiApiProvider } from '../providers/geminiApi/geminiApiProvider';
 import { githubOrganizationProvider } from '../providers/github/githubOrganizationProvider';
 import { githubUserProvider } from '../providers/github/githubUserProvider';
@@ -46,5 +47,6 @@ export const providers: ProviderDefinition[] = [
   renderProvider,
   claudeProvider,
   codexProvider,
+  geminiProvider,
   museProvider,
 ];

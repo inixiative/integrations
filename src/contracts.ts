@@ -7,6 +7,11 @@ export const inferenceProtocolSchema = z.enum(['messages', 'responses', 'generat
 export type InferenceProtocol = z.infer<typeof inferenceProtocolSchema>;
 
 export const subscriptionRuntimeSchema = z.enum(['claude', 'codex', 'muse']);
+// why: the native Antigravity login never enters a token storage or release contract.
+export const subscriptionCapacityRuntimeSchema = z.enum([
+  ...subscriptionRuntimeSchema.options,
+  'gemini',
+]);
 export type SubscriptionRuntime = z.infer<typeof subscriptionRuntimeSchema>;
 
 const secretValue = z
@@ -73,6 +78,7 @@ export const providerSchema = z.enum([
   'render',
   'claude',
   'codex',
+  'gemini',
   'muse',
 ]);
 export const integrationFamilySchema = z.enum(['google', 'github', 'atlassian', 'inixiative']);

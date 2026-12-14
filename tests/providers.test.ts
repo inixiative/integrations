@@ -4,7 +4,13 @@ import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMeth
 import { findProvider } from '../src/catalog/findProvider';
 import { isUncalledLeaf } from '../src/catalog/isUncalledLeaf';
 import { providers } from '../src/catalog/providers';
-import { type CredentialMethod, type Provider, providerDefinitionSchema } from '../src/contracts';
+import {
+  type CredentialMethod,
+  type Provider,
+  providerDefinitionSchema,
+  subscriptionCapacityRuntimeSchema,
+  subscriptionRuntimeSchema,
+} from '../src/contracts';
 import { credentialAuth } from '../src/credentials/credentialAuth';
 import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
 import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
@@ -390,5 +396,31 @@ describe('integration transports', () => {
   it('exposes chorus resource externalId handles to Signet holders', () => {
     const chorus = providers.find((item) => item.key === 'chorus');
     expect(chorus?.holderHandleKinds).toContain('chorus');
+  });
+});
+
+describe('model access', () => {
+  for (const [subscription, api] of [
+    ['claude', 'anthropic'],
+    ['codex', 'openai'],
+    ['gemini', 'geminiApi'],
+  ] as const) {
+    it(`separates ${subscription} subscription use from ${api} inference`, () => {
+      const native = findProvider(subscription);
+      expect(subscriptionCapacityRuntimeSchema.parse(subscription)).toBe(subscription);
+      expect(native?.subscription).toBe(true);
+      expect(native?.operations.map((op) => op.key)).toEqual(['subscription.use']);
+      expect(findProvider(api)?.subscription).toBeFalsy();
+      expect(findProvider(api)?.operations.map((op) => op.key)).toEqual(['inference.create']);
+      expect(subscriptionCapacityRuntimeSchema.safeParse(api).success).toBe(false);
+    });
+  }
+
+  it('keeps Antigravity out of pasted credential and token release paths', () => {
+    expect(acceptedCredentialMethods('gemini')).toEqual([]);
+    expect(findProvider('gemini')?.delivery).toBe('installationSocket');
+    expect(subscriptionRuntimeSchema.safeParse('gemini').success).toBe(false);
+    expect(subscriptionRuntimeSchema.options).toEqual(['claude', 'codex', 'muse']);
+    expect(acceptedCredentialMethods('geminiApi')).toEqual(['apiKey']);
   });
 });
