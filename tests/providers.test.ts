@@ -39,7 +39,11 @@ const envelope = (
           ? { fullName: 'inixiative/kingdom' }
           : {},
   },
-  input: isGithub(key) ? { objectId: 'a'.repeat(40) } : {},
+  input: isGithub(key)
+    ? { objectId: 'a'.repeat(40) }
+    : key === 'slack'
+      ? { ts: '1700000000.000100' }
+      : {},
   limit: 15,
 });
 
@@ -396,6 +400,139 @@ describe('integration transports', () => {
   it('exposes chorus resource externalId handles to Signet holders', () => {
     const chorus = providers.find((item) => item.key === 'chorus');
     expect(chorus?.holderHandleKinds).toContain('chorus');
+  });
+  it('reads Slack thread replies via conversations.replies with strict ts validation and 15-item cap', async () => {
+    const { requests, send } = recording(() =>
+      Response.json({
+        ok: true,
+        messages: [
+          {
+            ts: '1700000000.000100',
+            thread_ts: '1700000000.000100',
+            text: 'Parent message',
+            user: 'U1',
+            type: 'message',
+            extra_ignored: 'drop',
+          },
+          {
+            ts: '1700000005.000200',
+            thread_ts: '1700000000.000100',
+            text: 'Thread reply',
+            user: 'U2',
+            type: 'message',
+          },
+        ],
+        has_more: true,
+      }),
+    );
+    const result = await call(
+      'slack',
+      'messages.replies.read',
+      {
+        ...envelope('slack', 'channel'),
+        limit: 50,
+        input: { ts: '1700000000.000100' },
+      },
+      send,
+    );
+    expect(requests).toHaveLength(1);
+    const [request] = requests;
+    if (!request) throw new Error('expected request');
+    const url = new URL(request.url);
+    expect(url.pathname).toBe('/api/conversations.replies');
+    expect(url.searchParams.get('channel')).toBe('resource-123');
+    expect(url.searchParams.get('ts')).toBe('1700000000.000100');
+    expect(url.searchParams.get('limit')).toBe('15');
+    expect(result).toEqual({
+      messages: [
+        {
+          ts: '1700000000.000100',
+          thread_ts: '1700000000.000100',
+          text: 'Parent message',
+          user: 'U1',
+          type: 'message',
+        },
+        {
+          ts: '1700000005.000200',
+          thread_ts: '1700000000.000100',
+          text: 'Thread reply',
+          user: 'U2',
+          type: 'message',
+        },
+      ],
+      hasMore: true,
+    });
+
+    for (const badTs of ['', 'not-a-ts', '1700000000.000100&channel=C999', '../secret']) {
+      await expect(
+        call(
+          'slack',
+          'messages.replies.read',
+          { ...envelope('slack', 'channel'), input: { ts: badTs } },
+          send,
+        ),
+      ).rejects.toThrow('invalid_request');
+    }
+    expect(requests).toHaveLength(1);
+  });
+  it('reads Linear issue history via GraphQL with selected fields', async () => {
+    const { requests, send } = recording(() =>
+      Response.json({
+        data: {
+          issue: {
+            id: 'iss-1',
+            identifier: 'ENG-42',
+            history: {
+              nodes: [
+                {
+                  id: 'h-1',
+                  createdAt: '2026-12-10T10:00:00.000Z',
+                  fromTitle: 'Old title',
+                  toTitle: 'New title',
+                  fromState: { name: 'Backlog' },
+                  toState: { name: 'In Progress' },
+                  fromPriority: 0,
+                  toPriority: 2,
+                  actor: { id: 'u-1', name: 'Aron' },
+                  internalDrop: 'secret',
+                },
+              ],
+              pageInfo: { hasNextPage: false },
+            },
+          },
+        },
+      }),
+    );
+    const result = await call(
+      'linear',
+      'issues.history.read',
+      { ...envelope('linear', 'issue'), limit: 25 },
+      send,
+    );
+    expect(requests).toHaveLength(1);
+    const [request] = requests;
+    if (!request) throw new Error('expected request');
+    expect(await request.clone().json()).toMatchObject({
+      variables: { id: 'resource-123', first: 25 },
+    });
+    expect(result).toEqual({
+      id: 'iss-1',
+      identifier: 'ENG-42',
+      history: [
+        {
+          id: 'h-1',
+          createdAt: '2026-12-10T10:00:00.000Z',
+          fromTitle: 'Old title',
+          toTitle: 'New title',
+          fromState: { name: 'Backlog' },
+          toState: { name: 'In Progress' },
+          fromPriority: 0,
+          toPriority: 2,
+          actor: { id: 'u-1', name: 'Aron' },
+        },
+      ],
+      hasMore: false,
+    });
   });
 });
 

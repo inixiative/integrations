@@ -1,9 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
-import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
-import { select } from '../../../../utils/select';
-import { readSlackBody } from '../../readSlackBody';
+import { readSlackMessages, SLACK_MESSAGE_LIMIT } from '../../readSlackMessages';
 import { slackChannel } from './slackChannel';
 
 export const fetchSlackChannelMessages = makeApiOperation({
@@ -19,16 +17,7 @@ export const fetchSlackChannelMessages = makeApiOperation({
   toRequest: ({ resource, limit }) => ({
     path: 'conversations.history',
     headers: acceptJsonHeaders,
-    query: { channel: resource.externalId, limit: Math.min(limit, 15) },
+    query: { channel: resource.externalId, limit: Math.min(limit, SLACK_MESSAGE_LIMIT) },
   }),
-  parse: ({ body }) => {
-    const data = readSlackBody(body);
-    return {
-      messages: z
-        .array(z.unknown())
-        .parse(data.messages)
-        .map((item) => select(item, ['ts', 'text', 'user', 'type'])),
-      hasMore: data.has_more === true,
-    };
-  },
+  parse: ({ body }) => readSlackMessages(body),
 });
