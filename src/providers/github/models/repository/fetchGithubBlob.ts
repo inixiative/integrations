@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from '@inixiative/api-client';
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   gitObjectIdSchema,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+} from '../../contracts';
 import { githubObjectRequest } from './githubObjectRequest';
 import { readGithubObjectIdentity } from './readGithubObjectIdentity';
 

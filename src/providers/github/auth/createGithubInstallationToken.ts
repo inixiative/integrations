@@ -1,14 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { githubRequestHeaders } from '../githubRequestHeaders';
-
-export const githubInstallationTokenSchema = z.object({
-  token: z.string().min(1),
-  expires_at: z.iso.datetime({ offset: true }),
-  permissions: z.record(z.string(), z.string()).default({}),
-  repository_selection: z.string().optional(),
-  repositories: z.array(z.object({ id: z.number().int().positive() })).optional(),
-});
+import { githubInstallationTokenSchema } from './githubInstallationTokenSchema';
 
 export const createGithubInstallationToken = makeApiOperation({
   key: 'app.installations.accessTokens.create',
@@ -17,18 +10,13 @@ export const createGithubInstallationToken = makeApiOperation({
   responseLimitBytes: 128 * 1024,
   input: z.strictObject({
     installationId: z.string().min(1),
-    repositoryIds: z.array(z.number().int().positive()).min(1).optional(),
-    permissions: z.record(z.string(), z.enum(['read', 'write'])).optional(),
   }),
-  toRequest: ({ installationId, repositoryIds, permissions }) => ({
+  toRequest: ({ installationId }) => ({
     path: 'app/installations/:installationId/access_tokens',
     method: 'POST',
     params: { installationId },
     headers: githubRequestHeaders,
-    body: {
-      ...(repositoryIds ? { repository_ids: repositoryIds } : {}),
-      ...(permissions ? { permissions } : {}),
-    },
+    body: {},
   }),
   parse: ({ body }) => githubInstallationTokenSchema.parse(body),
 });

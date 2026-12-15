@@ -50,6 +50,8 @@ const operationSampleInput = (
         };
       case 'pulls.create':
         return { title: 'Update docs', head: 'oracle/docs', base: 'main' };
+      case 'git.fetchToken.create':
+        return {};
       default:
         return { objectId: sha };
     }
@@ -67,6 +69,7 @@ const envelope = (
   operationKey?: string,
 ): ProviderOperationInput => ({
   configuration: ['jira', 'confluence'].includes(key) ? { cloudId: Bun.randomUUIDv7() } : {},
+  ...(key === 'githubOrganization' ? { subjectId: '77' } : {}),
   resource: {
     kind,
     externalId: isGithub(key) ? '1296269' : 'resource-123',
@@ -119,7 +122,12 @@ describe('the catalog is generated from the operations', () => {
         const { meta } = operation.definition;
         expect(operation.definition.key).toBe(key);
         if (!meta) throw new Error(`${key} declares no meta`);
-        expect(definition.operations).toContainEqual({ key, ...meta });
+        expect(definition.operations).toContainEqual({
+          key,
+          name: meta.name,
+          resourceKind: meta.resourceKind,
+          requiredScopes: meta.requiredScopes,
+        });
       }
       if (Object.keys(providerOperations[definition.key]).length > 0)
         expect(definition.apiBaseUrl).toStartWith('https://');
@@ -134,8 +142,7 @@ describe('the catalog is generated from the operations', () => {
           definition.key === 'archive' ||
           definition.delivery === 'installationSocket' ||
           operation.key === 'inference.create' ||
-          operation.key === 'subscription.use' ||
-          (definition.key === 'githubOrganization' && operation.key === 'git.fetchToken.create');
+          operation.key === 'subscription.use';
         expect(declaredElsewhere).toBe(true);
         expect(() => providerOperationOrThrow(definition.key, operation.key)).toThrow(
           'unsupported_operation',

@@ -1,6 +1,6 @@
-import { repositoryResourceKind } from '@inixiative/signet/contracts';
 import { declaredOperations } from '../../../../catalog/declaredOperations';
 import type { ProviderModel } from '../../../../catalog/providerModel';
+import { repositoryResourceKind } from '../../contracts';
 import { githubEventRepositoryId } from '../../events/githubEventRepositoryId';
 import { githubRepositoryIdSchema } from './githubRepositoryIdSchema';
 import { githubRepositoryMetadataSchema } from './githubRepositoryMetadataSchema';

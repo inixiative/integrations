@@ -1,6 +1,6 @@
 import type { ApiRequestInput } from '@inixiative/api-client/http';
 import { githubRequestHeaders } from '../../githubRequestHeaders';
-import { githubRepositoryCoords } from './githubRepositoryRequest';
+import { githubRepositoryCoords } from './githubRepositoryCoords';
 
 export const githubObjectRequest = (
   objectKind: 'commits' | 'trees' | 'blobs',

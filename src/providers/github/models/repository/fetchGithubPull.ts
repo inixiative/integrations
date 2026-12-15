@@ -1,15 +1,16 @@
 import { ApiError } from '@inixiative/api-client';
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   gitObjectIdSchema,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
-import { githubGraphqlErrorCode, githubGraphqlRequest } from './githubRepositoryRequest';
+} from '../../contracts';
+import { githubGraphqlRequest } from './githubGraphqlRequest';
 
 const key = githubOperationSchema.enum['pulls.read'];
 
@@ -54,7 +55,7 @@ export const fetchGithubPull = makeApiOperation({
   key,
   idempotent: true,
   response: 'graphql',
-  errorCode: githubGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,

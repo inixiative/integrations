@@ -1,12 +1,12 @@
+import { declaredOperations } from '../../catalog/declaredOperations';
+import type { ProviderDefinition } from '../../contracts';
 import {
   conversationPermissionNames,
   conversationPermissionSchema,
   conversationResourceKind,
   threadOperationNames,
   threadOperationSchema,
-} from '@inixiative/signet/contracts';
-import { declaredOperations } from '../../catalog/declaredOperations';
-import type { ProviderDefinition } from '../../contracts';
+} from './contracts';
 
 export const foundryProvider: ProviderDefinition = {
   key: 'foundry',

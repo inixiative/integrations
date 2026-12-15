@@ -8,7 +8,7 @@ const noInput = z.object({});
 
 export const providerOperationInputSchema = <
   P extends Provider,
-  Input extends z.ZodType = typeof noInput,
+  Input extends z.ZodObject = typeof noInput,
 >(
   providers: readonly [P, ...P[]],
   kind: string,
@@ -23,6 +23,7 @@ export const providerOperationInputSchema = <
       integrationConfigurationSchemas[each] === integrationConfigurationSchemas[provider],
   );
   if (!isShared) throw new Error(`${providers.join(', ')} read a ${kind} differently`);
+  const inner = (input ?? noInput) as Input;
   return z.object({
     resource: z.object({
       kind: z.literal(kind),
@@ -30,7 +31,8 @@ export const providerOperationInputSchema = <
       metadata: resourceMetadataSchemas[provider],
     }),
     configuration: integrationConfigurationSchemas[provider],
+    subjectId: z.string().min(1).optional(),
     limit: z.number().int().min(1).max(50),
-    input: (input ?? noInput) as Input,
+    input: inner,
   });
 };

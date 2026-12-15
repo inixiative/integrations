@@ -1,14 +1,15 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   gitObjectIdSchema,
+  repositoryCallRowDefinitions,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
-import { githubRestPostRequest } from './githubRepositoryRequest';
+} from '../../contracts';
+import { githubRestPostRequest } from './githubRestPostRequest';
 
 const key = githubOperationSchema.enum['pulls.create'];
 
@@ -20,6 +21,7 @@ export const createGithubPull = makeApiOperation({
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,
     requiredScopes: ['pull_requests:write'],
+    callRow: repositoryCallRowDefinitions[key],
   },
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],

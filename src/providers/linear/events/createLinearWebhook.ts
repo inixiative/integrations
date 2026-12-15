@@ -1,7 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { graphqlErrorCode } from '../../../operations/graphqlErrorCode';
 import { acceptJsonHeaders } from '../../../utils/acceptJsonHeaders';
-import { linearGraphqlErrorCode } from '../linearGraphqlErrorCode';
 
 const createdSchema = z.object({
   webhookCreate: z.object({
@@ -14,7 +14,7 @@ export const createLinearWebhook = makeApiOperation({
   key: 'webhooks.create',
   idempotent: false,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   input: z.strictObject({
     url: z.string(),
     secret: z.string(),

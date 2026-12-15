@@ -1,20 +1,22 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { cursorSchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
-import { cursorPage, graphqlPageInfoSchema } from '../../../../operations/cursorPage';
+import { cursorPage } from '../../../../operations/cursorPage';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
+import { graphqlPageInfoSchema } from '../../../../operations/graphqlPageInfoSchema';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { objectSchema } from '../../../../utils/objectSchema';
 import { select } from '../../../../utils/select';
-import { linearGraphqlErrorCode } from '../../linearGraphqlErrorCode';
+import { linearIssueIdSchema } from './linearIssueIdSchema';
 import { linearTeam } from './linearTeam';
-import { linearIssueIdSchema, readLinearTeamIssue } from './readLinearTeamIssue';
+import { readLinearTeamIssue } from './readLinearTeamIssue';
 
 export const fetchLinearIssueHistory = makeApiOperation({
   key: 'issues.history.read',
   idempotent: true,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: "Read an issue's history",
     resourceKind: linearTeam.kind,

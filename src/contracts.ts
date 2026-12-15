@@ -120,6 +120,13 @@ export const providerDefinitionSchema = z
 export type Provider = z.infer<typeof providerSchema>;
 export type OAuthClient = { clientId: string; clientSecret: string };
 export type SigningClient = OAuthClient & { appId: string; privateKey: string };
+export * from './providers/archive/contracts';
+export * from './providers/chorus/contracts';
+export * from './providers/foundry/contracts';
+export * from './providers/github/contracts';
+export * from './providers/models/contracts';
+export * from './providers/relayedContracts';
+
 export type ProviderDefinition = z.infer<typeof providerDefinitionSchema> & {
   eventResourceExternalId?: (event: Pick<IntegrationEvent, 'scope' | 'payload'>) => string | null;
   syncedResourceKinds?: string[];

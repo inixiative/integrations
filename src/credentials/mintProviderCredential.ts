@@ -2,14 +2,12 @@ import { ApiError } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { type CredentialSecret, credentialSecretSchema } from '../contracts';
-import {
-  createGithubInstallationToken,
-  type githubInstallationTokenSchema,
-} from '../providers/github/auth/createGithubInstallationToken';
-import { githubAppAuth } from '../providers/github/auth/githubAppAuth';
+import { createGithubInstallationToken } from '../providers/github/auth/createGithubInstallationToken';
+import type { githubInstallationTokenSchema } from '../providers/github/auth/githubInstallationTokenSchema';
 import { githubPermissionScopes } from '../providers/github/auth/githubPermissionScopes';
 import { githubApiBaseUrl } from '../providers/github/githubApiBaseUrl';
 import type { CredentialClient } from './credentialClient';
+import { providerAppAuth } from './providerAppAuth';
 import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
 import { renewalError } from './renewalError';
 
@@ -37,10 +35,10 @@ export const mintProviderCredential = async (
   options?: ApiOperationOptions,
 ) => {
   const installationId = clientCredentials.subjectId;
-  if (provider !== 'githubOrganization' || !installationId || !app || !('privateKey' in app))
-    throw new ApiError('renewal_unsupported', 409);
+  if (!installationId) throw new ApiError('renewal_unsupported', 409);
+  const auth = providerAppAuth(provider, app);
   const data = await createGithubInstallationToken(
-    { baseUrl: githubApiBaseUrl, auth: githubAppAuth(app), send },
+    { baseUrl: githubApiBaseUrl, auth, send },
     { installationId },
     { timeoutMs: providerExchangeTimeoutMs, ...options },
   ).catch((error: unknown) => {

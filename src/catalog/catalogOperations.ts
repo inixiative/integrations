@@ -6,5 +6,6 @@ export const catalogOperations = (
 ): ProviderDefinition['operations'] =>
   Object.values(operations).map(({ definition: { key, meta } }) => {
     if (!meta) throw new Error(`catalog operation ${key} declares no meta`);
-    return { key, ...meta };
+    const { name, resourceKind, requiredScopes } = meta;
+    return { key, name, resourceKind, requiredScopes };
   });

@@ -1,7 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
 import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
-import { linearGraphqlErrorCode } from '../../linearGraphqlErrorCode';
 
 const workspaceSchema = z.object({
   organization: z.object({ id: z.string().min(1), urlKey: z.string() }),
@@ -22,7 +22,7 @@ export const fetchLinearWorkspace = makeApiOperation({
   key: 'workspace.read',
   idempotent: true,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   input: z.strictObject({}),
   toRequest: () => ({
     headers: acceptJsonHeaders,

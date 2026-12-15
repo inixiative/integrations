@@ -1,18 +1,17 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { cursorPage } from '../../../../operations/cursorPage';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
+import { graphqlPageInfoSchema } from '../../../../operations/graphqlPageInfoSchema';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { cursorPage, graphqlPageInfoSchema } from '../../../../operations/cursorPage';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
-import {
-  githubGraphqlErrorCode,
-  githubGraphqlRequest,
-  readGithubRepositoryItem,
-} from './githubRepositoryRequest';
+} from '../../contracts';
+import { githubGraphqlRequest } from './githubGraphqlRequest';
+import { readGithubRepositoryItem } from './readGithubRepositoryItem';
 
 const key = githubOperationSchema.enum['issues.comments.read'];
 
@@ -32,7 +31,7 @@ export const fetchGithubIssueComments = makeApiOperation({
   key,
   idempotent: true,
   response: 'graphql',
-  errorCode: githubGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,

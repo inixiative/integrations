@@ -1,5 +1,5 @@
-import { threadIdSchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
+import { threadIdSchema } from '../providers/foundry/contracts';
 import { githubRepositoryIdSchema } from '../providers/github/models/repository/githubRepositoryIdSchema';
 import { perProvider } from './perProvider';
 

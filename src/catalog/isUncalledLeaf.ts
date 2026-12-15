@@ -1,4 +1,4 @@
-import { conversationPermissionSchema } from '@inixiative/signet/contracts';
+import { conversationPermissionSchema } from '../providers/foundry/contracts';
 import { isEventLeaf } from './isEventLeaf';
 
 const heldPermissions = new Set<string>(conversationPermissionSchema.options);

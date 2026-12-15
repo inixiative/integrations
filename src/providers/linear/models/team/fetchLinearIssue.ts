@@ -1,17 +1,18 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
 import { select } from '../../../../utils/select';
-import { linearGraphqlErrorCode } from '../../linearGraphqlErrorCode';
+import { linearIssueIdSchema } from './linearIssueIdSchema';
 import { linearTeam } from './linearTeam';
-import { linearIssueIdSchema, readLinearTeamIssue } from './readLinearTeamIssue';
+import { readLinearTeamIssue } from './readLinearTeamIssue';
 
 export const fetchLinearIssue = makeApiOperation({
   key: 'issues.read',
   idempotent: true,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: 'Read an issue',
     resourceKind: linearTeam.kind,

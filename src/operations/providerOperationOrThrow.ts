@@ -1,14 +1,14 @@
 import { ApiError } from '@inixiative/api-client';
 import type { AnyApiOperation, ApiOperation } from '@inixiative/api-client/operation';
-import type { CatalogOperationMeta } from '../catalog/catalogOperationMeta';
 import type { Provider } from '../contracts';
 import type { ProviderOperationInput } from './providerOperationInput';
+import type { ProviderOperationMeta } from './providerOperationMeta';
 import { providerOperations } from './providerOperations';
 
 type CallableProviderOperation = ApiOperation<
   ProviderOperationInput | ProviderOperationInput[],
   unknown,
-  AnyApiOperation['definition'] & { meta?: CatalogOperationMeta; batch?: { maxItems: number } },
+  AnyApiOperation['definition'] & { meta?: ProviderOperationMeta; batch?: { maxItems: number } },
   Record<never, never>
 >;
 

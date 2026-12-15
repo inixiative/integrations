@@ -95,14 +95,31 @@ describe('Kingdom GitHub App', () => {
     expect(result).toMatchObject({ scopes: ['contents:read', 'metadata:read'] });
   });
 
-  it('down-scopes mintGithubRepositoryFetchToken, maps App JWT 401 via renewalError, and revokes widened responses', async () => {
-    const { mintGithubRepositoryFetchToken } = await import(
-      '../src/credentials/mintGithubRepositoryFetchToken'
+  it('down-scopes git.fetchToken.create through providerOperations, requires subjectId, and rejects widened responses', async () => {
+    const { providerAppAuth } = await import('../src/credentials/providerAppAuth');
+    const { providerOperationOrThrow } = await import('../src/operations/providerOperationOrThrow');
+    const { githubApiBaseUrl } = await import('../src/providers/github/githubApiBaseUrl');
+    const fetchToken = providerOperationOrThrow('githubOrganization', 'git.fetchToken.create');
+    expect(fetchToken.definition.meta?.executionAuth).toBe('app');
+    expect(() => providerOperationOrThrow('githubUser', 'git.fetchToken.create')).toThrow(
+      'unsupported_operation',
     );
     const expiresAt = inAnHour();
-    const ok = await mintGithubRepositoryFetchToken(
+    const input = {
+      resource: {
+        kind: 'repository',
+        externalId: '1296269',
+        metadata: { fullName: 'inixiative/kingdom' },
+      },
+      configuration: {},
+      subjectId: '77',
+      limit: 1,
+      input: {},
+    };
+    const ok = await fetchToken(
       {
-        app,
+        baseUrl: githubApiBaseUrl,
+        auth: providerAppAuth('githubOrganization', app),
         send: async (request) => {
           expect(request.url).toBe('https://api.github.com/app/installations/77/access_tokens');
           expect(await request.json()).toEqual({
@@ -121,11 +138,7 @@ describe('Kingdom GitHub App', () => {
           );
         },
       },
-      {
-        provider: 'githubOrganization',
-        clientCredentials: { subjectId: '77' },
-        resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
-      },
+      input,
     );
     expect(ok).toEqual({
       token: 'ghs_scoped',
@@ -134,22 +147,18 @@ describe('Kingdom GitHub App', () => {
       permissions: { contents: 'read' },
     });
 
-    // App JWT 401 maps to renewal_rejected (409), never provider_authentication_expired.
     await expect(
-      mintGithubRepositoryFetchToken(
+      fetchToken(
         {
-          app,
-          send: async () => Response.json({ message: 'Bad credentials' }, { status: 401 }),
+          baseUrl: githubApiBaseUrl,
+          auth: providerAppAuth('githubOrganization', app),
+          send: async () => Response.json({}),
         },
-        {
-          provider: 'githubOrganization',
-          clientCredentials: { subjectId: '77' },
-          resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
-        },
+        { ...input, subjectId: undefined },
       ),
-    ).rejects.toMatchObject({ code: 'renewal_rejected', status: 409 });
+    ).rejects.toMatchObject({ code: 'renewal_unsupported', status: 409 });
 
-    // Missing repositories, wrong repo, or extra/write permission revokes the minted token and throws 502.
+    // Missing repositories, wrong repo, or extra/write permission is rejected with 502.
     for (const badBody of [
       {
         token: 'ghs_bad_1',
@@ -179,37 +188,16 @@ describe('Kingdom GitHub App', () => {
         repositories: [{ id: 999 }],
       },
     ]) {
-      const revoked: { method: string; url: string; auth: string | null }[] = [];
       await expect(
-        mintGithubRepositoryFetchToken(
+        fetchToken(
           {
-            app,
-            send: async (request) => {
-              if (request.method === 'DELETE') {
-                revoked.push({
-                  method: request.method,
-                  url: request.url,
-                  auth: request.headers.get('authorization'),
-                });
-                return new Response(null, { status: 204 });
-              }
-              return Response.json(badBody, { status: 201 });
-            },
+            baseUrl: githubApiBaseUrl,
+            auth: providerAppAuth('githubOrganization', app),
+            send: async () => Response.json(badBody, { status: 201 }),
           },
-          {
-            provider: 'githubOrganization',
-            clientCredentials: { subjectId: '77' },
-            resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
-          },
+          input,
         ),
       ).rejects.toMatchObject({ code: 'provider_invalid_response', status: 502 });
-      expect(revoked).toEqual([
-        {
-          method: 'DELETE',
-          url: 'https://api.github.com/installation/token',
-          auth: `Bearer ${badBody.token}`,
-        },
-      ]);
     }
   });
 

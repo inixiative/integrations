@@ -1,13 +1,14 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
+  repositoryCallRowDefinitions,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+} from '../../contracts';
+import { githubCommitSchema } from './githubCommitSchema';
 import { githubObjectRequest } from './githubObjectRequest';
-import { githubCommitSchema } from './githubRepositoryRequest';
 import { readGithubObjectIdentity } from './readGithubObjectIdentity';
 
 const key = githubOperationSchema.enum['commits.read'];
@@ -20,6 +21,7 @@ export const fetchGithubCommit = makeApiOperation({
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,
     requiredScopes: ['contents:read'],
+    callRow: repositoryCallRowDefinitions[key],
   },
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],

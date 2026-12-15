@@ -1,16 +1,17 @@
 import { ApiError } from '@inixiative/api-client';
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   gitObjectIdSchema,
+  repositoryCallRowDefinitions,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
+} from '../../contracts';
 import { githubRequestHeaders } from '../../githubRequestHeaders';
-import { githubGraphqlErrorCode } from './githubRepositoryRequest';
 
 const key = githubOperationSchema.enum['commits.create'];
 
@@ -25,11 +26,12 @@ export const createGithubCommit = makeApiOperation({
   key,
   idempotent: false,
   response: 'graphql',
-  errorCode: githubGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,
     requiredScopes: ['contents:write'],
+    callRow: repositoryCallRowDefinitions[key],
   },
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],

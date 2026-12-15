@@ -1,10 +1,10 @@
+import { declaredOperations } from '../../catalog/declaredOperations';
+import type { ProviderDefinition } from '../../contracts';
 import {
   archiveLibraryResourceKind,
   archiveOperationNames,
   archiveOperationSchema,
-} from '@inixiative/signet/contracts';
-import { declaredOperations } from '../../catalog/declaredOperations';
-import type { ProviderDefinition } from '../../contracts';
+} from './contracts';
 
 export const archiveProvider: ProviderDefinition = {
   key: 'archive',

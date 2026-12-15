@@ -1,13 +1,13 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { graphqlErrorCode } from '../../../operations/graphqlErrorCode';
 import { acceptJsonHeaders } from '../../../utils/acceptJsonHeaders';
-import { linearGraphqlErrorCode } from '../linearGraphqlErrorCode';
 
 export const listLinearWebhookPage = makeApiOperation({
   key: 'webhooks.list',
   idempotent: true,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   input: z.object({
     variables: z
       .object({ first: z.number().int().optional(), after: z.string().optional() })

@@ -1,7 +1,7 @@
 import type { AnyApiOperation } from '@inixiative/api-client/operation';
-import type { CatalogOperationMeta } from '../catalog/catalogOperationMeta';
+import type { ProviderOperationMeta } from './providerOperationMeta';
 
 export type ProviderOperationSet = Record<
   string,
-  AnyApiOperation & { readonly definition: { meta?: CatalogOperationMeta } }
+  AnyApiOperation & { readonly definition: { meta?: ProviderOperationMeta } }
 >;

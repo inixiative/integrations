@@ -1,16 +1,18 @@
 import { ApiError } from '@inixiative/api-client';
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { z } from 'zod';
+import { cursorPage } from '../../../../operations/cursorPage';
+import { graphqlErrorCode } from '../../../../operations/graphqlErrorCode';
+import { graphqlPageInfoSchema } from '../../../../operations/graphqlPageInfoSchema';
+import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
   gitObjectIdSchema,
   repositoryResourceKind,
-} from '@inixiative/signet/contracts';
-import { z } from 'zod';
-import { cursorPage, graphqlPageInfoSchema } from '../../../../operations/cursorPage';
-import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
-import { githubGraphqlErrorCode, githubGraphqlRequest } from './githubRepositoryRequest';
+} from '../../contracts';
+import { githubGraphqlRequest } from './githubGraphqlRequest';
 
 const key = githubOperationSchema.enum['pulls.reviewThreads.read'];
 
@@ -44,7 +46,7 @@ export const fetchGithubPullReviewThreads = makeApiOperation({
   key,
   idempotent: true,
   response: 'graphql',
-  errorCode: githubGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   meta: {
     name: githubOperationNames[key],
     resourceKind: repositoryResourceKind,

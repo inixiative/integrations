@@ -1,7 +1,7 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
+import { graphqlErrorCode } from '../../../operations/graphqlErrorCode';
 import { acceptJsonHeaders } from '../../../utils/acceptJsonHeaders';
-import { linearGraphqlErrorCode } from '../linearGraphqlErrorCode';
 
 const updatedSchema = z.object({ webhookUpdate: z.object({ success: z.boolean() }) });
 
@@ -9,7 +9,7 @@ export const repairLinearWebhook = makeApiOperation({
   key: 'webhooks.update',
   idempotent: true,
   response: 'graphql',
-  errorCode: linearGraphqlErrorCode,
+  errorCode: graphqlErrorCode,
   input: z.strictObject({ id: z.string(), secret: z.string() }),
   toRequest: ({ id, secret }) => ({
     headers: acceptJsonHeaders,
