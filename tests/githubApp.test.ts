@@ -95,6 +95,32 @@ describe('Kingdom GitHub App', () => {
     expect(result).toMatchObject({ scopes: ['contents:read', 'metadata:read'] });
   });
 
+  it('down-scopes createGithubInstallationToken to repository_ids and permissions when supplied', async () => {
+    const { createGithubInstallationToken } = await import(
+      '../src/providers/github/auth/createGithubInstallationToken'
+    );
+    const { githubAppAuth } = await import('../src/providers/github/auth/githubAppAuth');
+    const body = await createGithubInstallationToken(
+      {
+        baseUrl: 'https://api.github.com',
+        auth: githubAppAuth(app),
+        send: async (request) => {
+          expect(request.url).toBe('https://api.github.com/app/installations/77/access_tokens');
+          expect(await request.json()).toEqual({
+            repository_ids: [1296269],
+            permissions: { contents: 'read' },
+          });
+          return Response.json(
+            { token: 'ghs_scoped', expires_at: inAnHour(), permissions: { contents: 'read' } },
+            { status: 201 },
+          );
+        },
+      },
+      { installationId: '77', repositoryIds: [1296269], permissions: { contents: 'read' } },
+    );
+    expect(body).toMatchObject({ token: 'ghs_scoped', permissions: { contents: 'read' } });
+  });
+
   it('maps a gone or suspended installation to rejection and an outage to retry', async () => {
     const secret = { token: 'old', clientCredentials: { subjectId: '77' } };
     const mint = (status: number) =>

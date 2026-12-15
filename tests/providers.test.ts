@@ -131,7 +131,8 @@ describe('the catalog is generated from the operations', () => {
           definition.key === 'archive' ||
           definition.delivery === 'installationSocket' ||
           operation.key === 'inference.create' ||
-          operation.key === 'subscription.use';
+          operation.key === 'subscription.use' ||
+          (definition.key === 'githubOrganization' && operation.key === 'git.fetchToken.create');
         expect(declaredElsewhere).toBe(true);
         expect(() => providerOperationOrThrow(definition.key, operation.key)).toThrow(
           'unsupported_operation',
