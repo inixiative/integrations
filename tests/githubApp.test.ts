@@ -73,7 +73,7 @@ describe('Kingdom GitHub App', () => {
           const jwt = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
           expect(decodeJwt(jwt).iss).toBe('123456');
           expect(request.headers.get('x-github-api-version')).toBeTruthy();
-          expect(await request.json()).toEqual({ permissions: { contents: 'read' } });
+          expect(await request.json()).toEqual({});
           return Response.json(
             {
               ...minted,

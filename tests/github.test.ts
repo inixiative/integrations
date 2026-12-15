@@ -163,9 +163,296 @@ describe('GitHub scoped immutable reads', () => {
         resource: { ...input.resource, kind: 'repositoryBlob' },
       }),
     ).rejects.toThrow('invalid_request');
-    expect(() => providerOperationOrThrow('githubOrganization', 'pulls.create')).toThrow(
+    expect(() => providerOperationOrThrow('githubOrganization', 'pulls.merge')).toThrow(
       'unsupported_operation',
     );
     expect(acceptedCredentialMethods('githubOrganization')).not.toContain('bearer');
+  });
+
+  it('reads pull requests, commits, reviews, review threads, issues and comments via GraphQL', async () => {
+    const shaA = 'a'.repeat(40);
+    const shaB = 'b'.repeat(40);
+    const pr = await read(
+      {
+        data: {
+          repository: {
+            pullRequest: {
+              number: 42,
+              title: 'Fix permissions',
+              body: 'Closes #7',
+              state: 'MERGED',
+              isDraft: false,
+              url: 'https://github.com/inixiative/kingdom/pull/42',
+              createdAt: '2026-12-10T00:00:00Z',
+              updatedAt: '2026-12-10T02:00:00Z',
+              mergedAt: '2026-12-10T02:00:00Z',
+              closedAt: '2026-12-10T02:00:00Z',
+              baseRefName: 'main',
+              headRefName: 'fix/perms',
+              baseRefOid: shaA,
+              headRefOid: shaB,
+              mergeCommit: { oid: shaB },
+              author: { login: 'aron' },
+              closingIssuesReferences: {
+                nodes: [
+                  { number: 7, repository: { nameWithOwner: 'inixiative/kingdom' } },
+                  { number: 99, repository: { nameWithOwner: 'other/repo' } },
+                ],
+              },
+              timelineItems: {
+                nodes: [
+                  {
+                    createdAt: '2026-12-10T01:00:00Z',
+                    actor: { login: 'aron' },
+                    beforeCommit: { oid: shaA },
+                    afterCommit: { oid: shaB },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      'pulls.read',
+      { ...input, input: { pullNumber: 42 } },
+    );
+    expect(pr).toMatchObject({
+      number: 42,
+      state: 'merged',
+      draft: false,
+      baseSha: shaA,
+      headSha: shaB,
+      closingIssues: [7],
+      forcePushes: [
+        { createdAt: '2026-12-10T01:00:00Z', actor: 'aron', beforeSha: shaA, afterSha: shaB },
+      ],
+    });
+    await expect(
+      read(
+        {
+          data: { repository: { pullRequest: null } },
+          errors: [
+            {
+              type: 'NOT_FOUND',
+              message: 'Could not resolve to a PullRequest with the number of 9999.',
+            },
+          ],
+        },
+        'pulls.read',
+        { ...input, input: { pullNumber: 9999 } },
+      ),
+    ).rejects.toThrow('provider_not_found');
+
+    const threads = await read(
+      {
+        data: {
+          repository: {
+            pullRequest: {
+              reviewThreads: {
+                pageInfo: { hasNextPage: true, endCursor: 'cur-1' },
+                nodes: [
+                  {
+                    isResolved: true,
+                    isOutdated: false,
+                    path: 'src/a.ts',
+                    line: 10,
+                    originalLine: 10,
+                    comments: {
+                      nodes: [
+                        {
+                          databaseId: 101,
+                          body: 'Use the primitive',
+                          path: 'src/a.ts',
+                          line: 10,
+                          originalLine: 10,
+                          createdAt: '2026-12-10T00:30:00Z',
+                          author: { login: 'aron' },
+                          commit: { oid: shaA },
+                          originalCommit: { oid: shaA },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+      'pulls.reviewThreads.read',
+      { ...input, input: { pullNumber: 42 } },
+    );
+    expect(threads).toMatchObject({
+      hasMore: true,
+      nextCursor: 'cur-1',
+      threads: [{ isResolved: true, path: 'src/a.ts', comments: [{ id: 101, author: 'aron' }] }],
+    });
+    await expect(
+      read(
+        {
+          data: {
+            repository: {
+              pullRequest: {
+                reviewThreads: {
+                  pageInfo: { hasNextPage: true, endCursor: '' },
+                  nodes: [],
+                },
+              },
+            },
+          },
+        },
+        'pulls.reviewThreads.read',
+        { ...input, input: { pullNumber: 42 } },
+      ),
+    ).rejects.toThrow('provider_invalid_response');
+
+    const issue = await read(
+      {
+        data: {
+          repository: {
+            issue: {
+              number: 7,
+              title: 'Bug',
+              body: 'Details',
+              url: 'https://github.com/inixiative/kingdom/issues/7',
+              createdAt: '2026-12-09T00:00:00Z',
+              repository: { nameWithOwner: 'inixiative/kingdom' },
+              labels: { nodes: [{ name: 'bug' }] },
+              userContentEdits: { totalCount: 0, nodes: [] },
+              timelineItems: { nodes: [] },
+            },
+          },
+        },
+      },
+      'issues.read',
+      { ...input, input: { issueNumber: 7 } },
+    );
+    expect(issue).toMatchObject({ number: 7, title: 'Bug', labels: ['bug'] });
+    await expect(
+      read(
+        {
+          data: {
+            repository: {
+              issue: {
+                number: 7,
+                title: 'Transferred',
+                body: 'Moved',
+                url: 'https://github.com/other/repo/issues/7',
+                createdAt: '2026-12-09T00:00:00Z',
+                repository: { nameWithOwner: 'other/repo' },
+                labels: { nodes: [] },
+                userContentEdits: { totalCount: 0, nodes: [] },
+                timelineItems: { nodes: [] },
+              },
+            },
+          },
+        },
+        'issues.read',
+        { ...input, input: { issueNumber: 7 } },
+      ),
+    ).rejects.toThrow('provider_not_found');
+    await expect(
+      read(
+        {
+          data: {
+            repository: {
+              issueOrPullRequest: {
+                repository: { nameWithOwner: 'other/repo' },
+                comments: {
+                  pageInfo: { hasNextPage: false, endCursor: null },
+                  nodes: [],
+                },
+              },
+            },
+          },
+        },
+        'issues.comments.read',
+        { ...input, input: { issueNumber: 7 } },
+      ),
+    ).rejects.toThrow('provider_not_found');
+  });
+
+  it('creates trees, commits, branch refs and pull requests via GitHub REST', async () => {
+    const shaA = 'a'.repeat(40);
+    const shaB = 'b'.repeat(40);
+    const createdTree = await run(
+      'trees.create',
+      {
+        ...input,
+        input: {
+          baseTree: shaA,
+          treeEntries: [{ path: 'docs/guide.md', mode: '100644', content: '# Guide\n' }],
+        },
+      },
+      async (req) => {
+        expect(req.method).toBe('POST');
+        expect(await req.json()).toEqual({
+          base_tree: shaA,
+          tree: [{ path: 'docs/guide.md', mode: '100644', type: 'blob', content: '# Guide\n' }],
+        });
+        return Response.json({ sha: shaB });
+      },
+    );
+    expect(createdTree).toEqual({ sha: shaB });
+
+    const createdCommit = await run(
+      'commits.create',
+      { ...input, input: { message: 'docs: update', tree: shaB, parents: [shaA] } },
+      async (req) => {
+        expect(req.method).toBe('POST');
+        expect(await req.json()).toEqual({ message: 'docs: update', tree: shaB, parents: [shaA] });
+        return Response.json({ sha: shaB, tree: { sha: shaB } });
+      },
+    );
+    expect(createdCommit).toEqual({ sha: shaB, tree: { sha: shaB } });
+
+    const createdRef = await run(
+      'refs.create',
+      { ...input, input: { ref: 'refs/heads/oracle/docs', objectId: shaB } },
+      async (req) => {
+        expect(req.method).toBe('POST');
+        expect(await req.json()).toEqual({ ref: 'refs/heads/oracle/docs', sha: shaB });
+        return Response.json({ ref: 'refs/heads/oracle/docs', object: { sha: shaB } });
+      },
+    );
+    expect(createdRef).toEqual({ ref: 'refs/heads/oracle/docs', sha: shaB });
+
+    const createdPull = await run(
+      'pulls.create',
+      {
+        ...input,
+        input: {
+          title: 'Update docs',
+          body: 'Updated by Oracle',
+          head: 'oracle/docs',
+          base: 'main',
+          draft: true,
+        },
+      },
+      async (req) => {
+        expect(req.method).toBe('POST');
+        expect(await req.json()).toEqual({
+          title: 'Update docs',
+          body: 'Updated by Oracle',
+          head: 'oracle/docs',
+          base: 'main',
+          draft: true,
+        });
+        return Response.json({
+          number: 77,
+          html_url: 'https://github.com/inixiative/kingdom/pull/77',
+          state: 'open',
+          draft: true,
+          head: { sha: shaB },
+        });
+      },
+    );
+    expect(createdPull).toEqual({
+      number: 77,
+      url: 'https://github.com/inixiative/kingdom/pull/77',
+      state: 'open',
+      draft: true,
+      headSha: shaB,
+    });
   });
 });

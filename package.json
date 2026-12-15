@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/integrations",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "The provider catalog behind Kingdom integrations: each provider's operations, events, resource kinds and scopes, with the request, webhook and credential code that reaches it.",
   "type": "module",
   "main": "src/index.ts",
@@ -31,7 +31,7 @@
   "license": "MIT",
   "dependencies": {
     "@inixiative/api-client": "^0.2.8",
-    "@inixiative/signet": "^0.34.1",
+    "@inixiative/signet": "^0.35.0",
     "jose": "^6.2.3"
   },
   "devDependencies": {

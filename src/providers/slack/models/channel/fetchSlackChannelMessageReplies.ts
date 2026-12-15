@@ -1,4 +1,5 @@
 import { makeApiOperation } from '@inixiative/api-client/operation';
+import { cursorSchema } from '@inixiative/signet/contracts';
 import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import { acceptJsonHeaders } from '../../../../utils/acceptJsonHeaders';
@@ -17,7 +18,10 @@ export const fetchSlackChannelMessageReplies = makeApiOperation({
   input: providerOperationInputSchema(
     ['slack'],
     slackChannel.kind,
-    z.object({ ts: z.string().regex(/^\d{1,12}\.\d{1,9}$/) }),
+    z.strictObject({
+      ts: z.string().regex(/^\d{1,12}\.\d{1,9}$/),
+      cursor: cursorSchema.optional(),
+    }),
   ),
   toRequest: ({ resource, limit, input }) => ({
     path: 'conversations.replies',
@@ -26,6 +30,7 @@ export const fetchSlackChannelMessageReplies = makeApiOperation({
       channel: resource.externalId,
       ts: input.ts,
       limit: Math.min(limit, SLACK_MESSAGE_LIMIT),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
     },
   }),
   parse: ({ body }) => readSlackMessages(body),

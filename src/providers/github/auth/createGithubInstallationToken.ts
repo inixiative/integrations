@@ -13,7 +13,7 @@ export const createGithubInstallationToken = makeApiOperation({
     method: 'POST',
     params: { installationId },
     headers: githubRequestHeaders,
-    body: { permissions: { contents: 'read' } },
+    body: {},
   }),
   parse: ({ body }) => z.record(z.string(), z.unknown()).parse(body),
 });

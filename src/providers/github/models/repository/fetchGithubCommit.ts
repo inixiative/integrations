@@ -3,19 +3,14 @@ import {
   githubInputSchemas,
   githubOperationNames,
   githubOperationSchema,
-  gitObjectIdSchema,
   repositoryResourceKind,
 } from '@inixiative/signet/contracts';
-import { z } from 'zod';
 import { providerOperationInputSchema } from '../../../../operations/providerOperationInputSchema';
 import { githubObjectRequest } from './githubObjectRequest';
+import { githubCommitSchema } from './githubRepositoryRequest';
 import { readGithubObjectIdentity } from './readGithubObjectIdentity';
 
 const key = githubOperationSchema.enum['commits.read'];
-const commitSchema = z.object({
-  sha: gitObjectIdSchema,
-  tree: z.object({ sha: gitObjectIdSchema }),
-});
 
 export const fetchGithubCommit = makeApiOperation({
   key,
@@ -34,5 +29,5 @@ export const fetchGithubCommit = makeApiOperation({
   toRequest: ({ resource, input }) =>
     githubObjectRequest('commits', resource.metadata.fullName, input.objectId),
   parse: ({ body }, { input }) =>
-    commitSchema.parse(readGithubObjectIdentity(body, input.objectId)),
+    githubCommitSchema.parse(readGithubObjectIdentity(body, input.objectId)),
 });

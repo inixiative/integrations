@@ -1,6 +1,6 @@
 import { defineApiOperations } from '@inixiative/api-client/operation';
-import { fetchLinearIssue } from './models/issue/fetchLinearIssue';
-import { fetchLinearIssueHistory } from './models/issue/fetchLinearIssueHistory';
+import { fetchLinearIssue } from './models/team/fetchLinearIssue';
+import { fetchLinearIssueHistory } from './models/team/fetchLinearIssueHistory';
 
 export const linearOperations = defineApiOperations({
   'issues.read': fetchLinearIssue,

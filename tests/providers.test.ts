@@ -24,9 +24,44 @@ const firstOperation = (key: Provider) => {
   return operation;
 };
 
+const operationSampleInput = (
+  provider: Provider,
+  operationKey?: string,
+): Record<string, unknown> => {
+  const sha = 'a'.repeat(40);
+  if (isGithub(provider)) {
+    switch (operationKey) {
+      case 'pulls.read':
+      case 'pulls.commits.read':
+      case 'pulls.reviews.read':
+      case 'pulls.reviewThreads.read':
+        return { pullNumber: 42 };
+      case 'issues.read':
+      case 'issues.comments.read':
+        return { issueNumber: 42 };
+      case 'trees.create':
+        return { baseTree: sha, treeEntries: [{ path: 'docs/a.md', content: 'hi' }] };
+      case 'commits.create':
+        return { message: 'docs: update', tree: sha, parents: [sha] };
+      case 'refs.create':
+        return { ref: 'refs/heads/oracle/docs', objectId: sha };
+      case 'pulls.create':
+        return { title: 'Update docs', head: 'oracle/docs', base: 'main' };
+      default:
+        return { objectId: sha };
+    }
+  }
+  if (provider === 'slack') {
+    return operationKey === 'messages.replies.read' ? { ts: '1700000000.000100' } : {};
+  }
+  if (provider === 'linear') return { issueId: 'ZLT-42' };
+  return {};
+};
+
 const envelope = (
   key: Provider,
   kind = firstOperation(key).resourceKind,
+  operationKey?: string,
 ): ProviderOperationInput => ({
   configuration: ['jira', 'confluence'].includes(key) ? { cloudId: Bun.randomUUIDv7() } : {},
   resource: {
@@ -39,11 +74,7 @@ const envelope = (
           ? { fullName: 'inixiative/kingdom' }
           : {},
   },
-  input: isGithub(key)
-    ? { objectId: 'a'.repeat(40) }
-    : key === 'slack'
-      ? { ts: '1700000000.000100' }
-      : {},
+  input: operationSampleInput(key, operationKey),
   limit: 15,
 });
 
@@ -131,7 +162,7 @@ describe('integration transports', () => {
     for (const definition of providers)
       for (const [key, operation] of Object.entries(providerOperations[definition.key])) {
         const { requests, send } = recording();
-        const input = envelope(definition.key, operation.definition.meta?.resourceKind);
+        const input = envelope(definition.key, operation.definition.meta?.resourceKind, key);
         await call(
           definition.key,
           key,
@@ -246,13 +277,23 @@ describe('integration transports', () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]?.headers.get('accept')).toBe('application/json');
   });
-  it('uses variables for Linear IDs and keeps API-key authentication provider-specific', async () => {
+  it('uses variables for Linear IDs, enforces team ownership, and keeps API-key authentication provider-specific', async () => {
     const { requests, send } = recording(() =>
-      Response.json({ data: { issue: { id: 'resource-123' } } }),
+      Response.json({
+        data: { issue: { id: 'iss-42', identifier: 'ZLT-42', team: { id: 'resource-123' } } },
+      }),
     );
     await call('linear', 'issues.read', envelope('linear'), send, { method: 'apiKey' });
     expect(requests[0]?.headers.get('authorization')).toBe('private-provider-token');
-    expect(await requests[0]?.json()).toMatchObject({ variables: { id: 'resource-123' } });
+    expect(await requests[0]?.json()).toMatchObject({ variables: { id: 'ZLT-42' } });
+    const wrongTeam = recording(() =>
+      Response.json({
+        data: { issue: { id: 'iss-99', identifier: 'OTHER-1', team: { id: 'other-team' } } },
+      }),
+    );
+    await expect(
+      call('linear', 'issues.read', envelope('linear'), wrongTeam.send, { method: 'apiKey' }),
+    ).rejects.toThrow('provider_not_found');
     expect(acceptedCredentialMethods('slack')).not.toContain('apiKey');
     for (const [provider, header, value] of [
       ['anthropic', 'x-api-key', 'key'],
@@ -275,6 +316,7 @@ describe('integration transports', () => {
     expect(await call('slack', 'messages.read', envelope('slack'), send)).toEqual({
       messages: [{ ts: '1', text: 'Hello', user: 'U1' }],
       hasMore: true,
+      nextCursor: 'hidden',
     });
     const url = new URL(String(requests[0]?.url));
     expect(url.pathname).toBe('/api/conversations.history');
@@ -360,6 +402,18 @@ describe('integration transports', () => {
         Response.json({ errors: [{ message: 'private-provider-token' }] }),
       ),
     ).rejects.toThrow('provider_failed');
+    await expect(
+      call('linear', 'issues.read', envelope('linear'), async () =>
+        Response.json({
+          errors: [{ message: 'Entity not found: Issue', extensions: { type: 'not_found' } }],
+        }),
+      ),
+    ).rejects.toThrow('provider_not_found');
+    await expect(
+      call('linear', 'issues.read', envelope('linear'), async () =>
+        Response.json({ errors: [{ message: 'Entity not found' }] }),
+      ),
+    ).rejects.toThrow('provider_not_found');
   });
   it('bounds upstream responses and rejects malformed JSON', async () => {
     await expect(
@@ -423,6 +477,7 @@ describe('integration transports', () => {
           },
         ],
         has_more: true,
+        response_metadata: { next_cursor: 'cur-slack-1' },
       }),
     );
     const result = await call(
@@ -461,7 +516,17 @@ describe('integration transports', () => {
         },
       ],
       hasMore: true,
+      nextCursor: 'cur-slack-1',
     });
+
+    await expect(
+      call(
+        'slack',
+        'messages.replies.read',
+        { ...envelope('slack', 'channel'), input: { ts: '1700000000.000100' } },
+        async () => Response.json({ ok: true, messages: [], has_more: true }),
+      ),
+    ).rejects.toThrow('provider_invalid_response');
 
     for (const badTs of ['', 'not-a-ts', '1700000000.000100&channel=C999', '../secret']) {
       await expect(
@@ -475,13 +540,14 @@ describe('integration transports', () => {
     }
     expect(requests).toHaveLength(1);
   });
-  it('reads Linear issue history via GraphQL with selected fields', async () => {
+  it('reads Linear issue history via GraphQL on a team with selected fields, cursor, and team check', async () => {
     const { requests, send } = recording(() =>
       Response.json({
         data: {
           issue: {
             id: 'iss-1',
             identifier: 'ENG-42',
+            team: { id: 'resource-123' },
             history: {
               nodes: [
                 {
@@ -497,7 +563,7 @@ describe('integration transports', () => {
                   internalDrop: 'secret',
                 },
               ],
-              pageInfo: { hasNextPage: false },
+              pageInfo: { hasNextPage: true, endCursor: 'lin-cur-1' },
             },
           },
         },
@@ -506,14 +572,18 @@ describe('integration transports', () => {
     const result = await call(
       'linear',
       'issues.history.read',
-      { ...envelope('linear', 'issue'), limit: 25 },
+      {
+        ...envelope('linear', 'team', 'issues.history.read'),
+        limit: 25,
+        input: { issueId: 'ENG-42', cursor: 'lin-cur-0' },
+      },
       send,
     );
     expect(requests).toHaveLength(1);
     const [request] = requests;
     if (!request) throw new Error('expected request');
     expect(await request.clone().json()).toMatchObject({
-      variables: { id: 'resource-123', first: 25 },
+      variables: { id: 'ENG-42', first: 25, after: 'lin-cur-0' },
     });
     expect(result).toEqual({
       id: 'iss-1',
@@ -531,8 +601,30 @@ describe('integration transports', () => {
           actor: { id: 'u-1', name: 'Aron' },
         },
       ],
-      hasMore: false,
+      hasMore: true,
+      nextCursor: 'lin-cur-1',
     });
+
+    const wrongTeam = recording(() =>
+      Response.json({
+        data: {
+          issue: {
+            id: 'iss-1',
+            identifier: 'ENG-42',
+            team: { id: 'other-team' },
+            history: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+          },
+        },
+      }),
+    );
+    await expect(
+      call(
+        'linear',
+        'issues.history.read',
+        { ...envelope('linear', 'team', 'issues.history.read'), input: { issueId: 'ENG-42' } },
+        wrongTeam.send,
+      ),
+    ).rejects.toThrow('provider_not_found');
   });
 });
 
