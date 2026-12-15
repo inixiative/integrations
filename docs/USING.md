@@ -119,7 +119,7 @@ await refreshProviderCredential({ app }, { integrationFamily: 'google', secret }
 
 Renew a credential under whoever owns it: `{ integrationFamily }` for one obtained through the family's consent, `{ provider }` for one entered on the integration.
 
-`app` is your OAuth client (`{ clientId, clientSecret }`), or for a GitHub App the signing client (`appId` and `privateKey` as well). Each is a service over operations: `requestOauthToken` (a token endpoint) and GitHub's `createGithubInstallationToken`, which runs with `githubAppAuth`.
+`app` is your OAuth client (`{ clientId, clientSecret }`), or for a GitHub App the signing client (`appId` and `privateKey` as well). Each is a service over operations: `requestOauthToken` (a token endpoint) and GitHub's `createGithubInstallationToken` (which runs with `githubAppAuth` and accepts optional `repositoryIds` and `permissions` for down-scoped tokens via `mintGithubRepositoryFetchToken`).
 
 ## Webhooks
 

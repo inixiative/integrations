@@ -2,6 +2,14 @@ import { makeApiOperation } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { githubRequestHeaders } from '../githubRequestHeaders';
 
+export const githubInstallationTokenSchema = z.object({
+  token: z.string().min(1),
+  expires_at: z.iso.datetime({ offset: true }),
+  permissions: z.record(z.string(), z.string()).default({}),
+  repository_selection: z.string().optional(),
+  repositories: z.array(z.object({ id: z.number().int().positive() })).optional(),
+});
+
 export const createGithubInstallationToken = makeApiOperation({
   key: 'app.installations.accessTokens.create',
   idempotent: false,
@@ -22,5 +30,5 @@ export const createGithubInstallationToken = makeApiOperation({
       ...(permissions ? { permissions } : {}),
     },
   }),
-  parse: ({ body }) => z.record(z.string(), z.unknown()).parse(body),
+  parse: ({ body }) => githubInstallationTokenSchema.parse(body),
 });

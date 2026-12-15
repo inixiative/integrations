@@ -95,15 +95,14 @@ describe('Kingdom GitHub App', () => {
     expect(result).toMatchObject({ scopes: ['contents:read', 'metadata:read'] });
   });
 
-  it('down-scopes createGithubInstallationToken to repository_ids and permissions when supplied', async () => {
-    const { createGithubInstallationToken } = await import(
-      '../src/providers/github/auth/createGithubInstallationToken'
+  it('down-scopes mintGithubRepositoryFetchToken, maps App JWT 401 via renewalError, and revokes widened responses', async () => {
+    const { mintGithubRepositoryFetchToken } = await import(
+      '../src/credentials/mintGithubRepositoryFetchToken'
     );
-    const { githubAppAuth } = await import('../src/providers/github/auth/githubAppAuth');
-    const body = await createGithubInstallationToken(
+    const expiresAt = inAnHour();
+    const ok = await mintGithubRepositoryFetchToken(
       {
-        baseUrl: 'https://api.github.com',
-        auth: githubAppAuth(app),
+        app,
         send: async (request) => {
           expect(request.url).toBe('https://api.github.com/app/installations/77/access_tokens');
           expect(await request.json()).toEqual({
@@ -111,14 +110,107 @@ describe('Kingdom GitHub App', () => {
             permissions: { contents: 'read' },
           });
           return Response.json(
-            { token: 'ghs_scoped', expires_at: inAnHour(), permissions: { contents: 'read' } },
+            {
+              token: 'ghs_scoped',
+              expires_at: expiresAt,
+              permissions: { contents: 'read', metadata: 'read' },
+              repository_selection: 'selected',
+              repositories: [{ id: 1296269 }],
+            },
             { status: 201 },
           );
         },
       },
-      { installationId: '77', repositoryIds: [1296269], permissions: { contents: 'read' } },
+      {
+        provider: 'githubOrganization',
+        clientCredentials: { subjectId: '77' },
+        resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
+      },
     );
-    expect(body).toMatchObject({ token: 'ghs_scoped', permissions: { contents: 'read' } });
+    expect(ok).toEqual({
+      token: 'ghs_scoped',
+      expiresAt,
+      cloneUrl: 'https://github.com/inixiative/kingdom.git',
+      permissions: { contents: 'read' },
+    });
+
+    // App JWT 401 maps to renewal_rejected (409), never provider_authentication_expired.
+    await expect(
+      mintGithubRepositoryFetchToken(
+        {
+          app,
+          send: async () => Response.json({ message: 'Bad credentials' }, { status: 401 }),
+        },
+        {
+          provider: 'githubOrganization',
+          clientCredentials: { subjectId: '77' },
+          resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'renewal_rejected', status: 409 });
+
+    // Missing repositories, wrong repo, or extra/write permission revokes the minted token and throws 502.
+    for (const badBody of [
+      {
+        token: 'ghs_bad_1',
+        expires_at: expiresAt,
+        permissions: { contents: 'write' },
+        repository_selection: 'selected',
+        repositories: [{ id: 1296269 }],
+      },
+      {
+        token: 'ghs_bad_2',
+        expires_at: expiresAt,
+        permissions: { contents: 'read', issues: 'read' },
+        repository_selection: 'selected',
+        repositories: [{ id: 1296269 }],
+      },
+      {
+        token: 'ghs_bad_3',
+        expires_at: expiresAt,
+        permissions: { contents: 'read' },
+        repository_selection: 'selected',
+      },
+      {
+        token: 'ghs_bad_4',
+        expires_at: expiresAt,
+        permissions: { contents: 'read' },
+        repository_selection: 'selected',
+        repositories: [{ id: 999 }],
+      },
+    ]) {
+      const revoked: { method: string; url: string; auth: string | null }[] = [];
+      await expect(
+        mintGithubRepositoryFetchToken(
+          {
+            app,
+            send: async (request) => {
+              if (request.method === 'DELETE') {
+                revoked.push({
+                  method: request.method,
+                  url: request.url,
+                  auth: request.headers.get('authorization'),
+                });
+                return new Response(null, { status: 204 });
+              }
+              return Response.json(badBody, { status: 201 });
+            },
+          },
+          {
+            provider: 'githubOrganization',
+            clientCredentials: { subjectId: '77' },
+            resource: { externalId: '1296269', metadata: { fullName: 'inixiative/kingdom' } },
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'provider_invalid_response', status: 502 });
+      expect(revoked).toEqual([
+        {
+          method: 'DELETE',
+          url: 'https://api.github.com/installation/token',
+          auth: `Bearer ${badBody.token}`,
+        },
+      ]);
+    }
   });
 
   it('maps a gone or suspended installation to rejection and an outage to retry', async () => {

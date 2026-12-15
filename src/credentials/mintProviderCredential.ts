@@ -2,7 +2,10 @@ import { ApiError } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
 import { type CredentialSecret, credentialSecretSchema } from '../contracts';
-import { createGithubInstallationToken } from '../providers/github/auth/createGithubInstallationToken';
+import {
+  createGithubInstallationToken,
+  type githubInstallationTokenSchema,
+} from '../providers/github/auth/createGithubInstallationToken';
 import { githubAppAuth } from '../providers/github/auth/githubAppAuth';
 import { githubPermissionScopes } from '../providers/github/auth/githubPermissionScopes';
 import { githubApiBaseUrl } from '../providers/github/githubApiBaseUrl';
@@ -11,27 +14,20 @@ import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
 import { renewalError } from './renewalError';
 
 type ClientCredentials = NonNullable<CredentialSecret['clientCredentials']>;
+type InstallationTokenResponse = z.infer<typeof githubInstallationTokenSchema>;
 
-const mintedSecret = (clientCredentials: ClientCredentials, data: Record<string, unknown>) => {
-  const minted = z
-    .object({
-      token: z.string().min(1),
-      expires_at: z.iso.datetime({ offset: true }),
-      permissions: z.record(z.string(), z.string()).default({}),
-    })
-    .safeParse(data);
-  if (!minted.success) throw new ApiError('renewal_answer_unreadable', 409);
+const mintedSecret = (clientCredentials: ClientCredentials, data: InstallationTokenResponse) => {
   const expiresIn = z
     .number()
     .int()
     .positive()
     .max(31536000)
-    .safeParse(Math.floor((Date.parse(minted.data.expires_at) - Date.now()) / 1000));
+    .safeParse(Math.floor((Date.parse(data.expires_at) - Date.now()) / 1000));
   if (!expiresIn.success) throw new ApiError('renewal_answer_unreadable', 409);
   return {
-    secret: credentialSecretSchema.parse({ token: minted.data.token, clientCredentials }),
+    secret: credentialSecretSchema.parse({ token: data.token, clientCredentials }),
     expiresIn: expiresIn.data,
-    scopes: githubPermissionScopes(minted.data.permissions),
+    scopes: githubPermissionScopes(data.permissions),
   };
 };
 
