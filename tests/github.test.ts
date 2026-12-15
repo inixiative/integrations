@@ -372,50 +372,85 @@ describe('GitHub scoped immutable reads', () => {
     ).rejects.toThrow('provider_not_found');
   });
 
-  it('creates trees, commits, branch refs and pull requests via GitHub REST', async () => {
+  it('creates branch refs, commits file changes via GraphQL, and opens pull requests', async () => {
     const shaA = 'a'.repeat(40);
     const shaB = 'b'.repeat(40);
-    const createdTree = await run(
-      'trees.create',
+    const shaC = 'c'.repeat(40);
+    const createdRef = await run(
+      'refs.create',
       {
         ...input,
-        input: {
-          baseTree: shaA,
-          treeEntries: [{ path: 'docs/guide.md', mode: '100644', content: '# Guide\n' }],
-        },
+        input: { branch: 'oracle/docs', objectId: shaA },
       },
       async (req) => {
         expect(req.method).toBe('POST');
-        expect(await req.json()).toEqual({
-          base_tree: shaA,
-          tree: [{ path: 'docs/guide.md', mode: '100644', type: 'blob', content: '# Guide\n' }],
-        });
-        return Response.json({ sha: shaB });
+        expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/git/refs');
+        expect(await req.json()).toEqual({ ref: 'refs/heads/oracle/docs', sha: shaA });
+        return Response.json({ ref: 'refs/heads/oracle/docs', object: { sha: shaA } });
       },
     );
-    expect(createdTree).toEqual({ sha: shaB });
+    expect(createdRef).toEqual({
+      ref: 'refs/heads/oracle/docs',
+      headSha: shaA,
+    });
 
     const createdCommit = await run(
       'commits.create',
-      { ...input, input: { message: 'docs: update', tree: shaB, parents: [shaA] } },
+      {
+        ...input,
+        input: {
+          branch: 'oracle/docs',
+          expectedHeadSha: shaA,
+          message: 'docs: update guide\n\nClarify Signet lenses.',
+          changes: [
+            { path: 'docs/guide.md', content: '# Guide\n' },
+            { path: 'docs/old.md', content: null },
+          ],
+        },
+      },
       async (req) => {
-        expect(req.method).toBe('POST');
-        expect(await req.json()).toEqual({ message: 'docs: update', tree: shaB, parents: [shaA] });
-        return Response.json({ sha: shaB, tree: { sha: shaB } });
+        expect(new URL(req.url).pathname).toBe('/graphql');
+        const body = (await req.json()) as { variables: Record<string, unknown> };
+        expect(body.variables).toEqual({
+          input: {
+            branch: {
+              repositoryNameWithOwner: 'inixiative/kingdom',
+              branchName: 'oracle/docs',
+            },
+            expectedHeadOid: shaA,
+            message: {
+              headline: 'docs: update guide',
+              body: 'Clarify Signet lenses.',
+            },
+            fileChanges: {
+              additions: [
+                {
+                  path: 'docs/guide.md',
+                  contents: Buffer.from('# Guide\n', 'utf8').toString('base64'),
+                },
+              ],
+              deletions: [{ path: 'docs/old.md' }],
+            },
+          },
+        });
+        return Response.json({
+          data: {
+            createCommitOnBranch: {
+              commit: {
+                oid: shaB,
+                tree: { oid: shaC },
+                url: `https://github.com/inixiative/kingdom/commit/${shaB}`,
+              },
+            },
+          },
+        });
       },
     );
-    expect(createdCommit).toEqual({ sha: shaB, tree: { sha: shaB } });
-
-    const createdRef = await run(
-      'refs.create',
-      { ...input, input: { ref: 'refs/heads/oracle/docs', objectId: shaB } },
-      async (req) => {
-        expect(req.method).toBe('POST');
-        expect(await req.json()).toEqual({ ref: 'refs/heads/oracle/docs', sha: shaB });
-        return Response.json({ ref: 'refs/heads/oracle/docs', object: { sha: shaB } });
-      },
-    );
-    expect(createdRef).toEqual({ ref: 'refs/heads/oracle/docs', sha: shaB });
+    expect(createdCommit).toEqual({
+      sha: shaB,
+      treeSha: shaC,
+      url: `https://github.com/inixiative/kingdom/commit/${shaB}`,
+    });
 
     const createdPull = await run(
       'pulls.create',

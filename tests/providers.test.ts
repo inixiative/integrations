@@ -39,12 +39,15 @@ const operationSampleInput = (
       case 'issues.read':
       case 'issues.comments.read':
         return { issueNumber: 42 };
-      case 'trees.create':
-        return { baseTree: sha, treeEntries: [{ path: 'docs/a.md', content: 'hi' }] };
-      case 'commits.create':
-        return { message: 'docs: update', tree: sha, parents: [sha] };
       case 'refs.create':
-        return { ref: 'refs/heads/oracle/docs', objectId: sha };
+        return { branch: 'oracle/docs', objectId: sha };
+      case 'commits.create':
+        return {
+          branch: 'oracle/docs',
+          expectedHeadSha: sha,
+          message: 'docs: update',
+          changes: [{ path: 'docs/a.md', content: 'hi' }],
+        };
       case 'pulls.create':
         return { title: 'Update docs', head: 'oracle/docs', base: 'main' };
       default:

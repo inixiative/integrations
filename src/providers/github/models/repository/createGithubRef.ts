@@ -28,13 +28,13 @@ export const createGithubRef = makeApiOperation({
   ),
   toRequest: ({ resource, input }) =>
     githubRestPostRequest(resource.metadata.fullName, 'git/refs', {
-      ref: input.ref,
+      ref: `refs/heads/${input.branch}`,
       sha: input.objectId,
     }),
   parse: ({ body }) => {
     const parsed = z
       .object({ ref: z.string(), object: z.object({ sha: gitObjectIdSchema }) })
       .parse(body);
-    return { ref: parsed.ref, sha: parsed.object.sha };
+    return { ref: parsed.ref, headSha: parsed.object.sha };
   },
 });

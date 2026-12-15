@@ -2,7 +2,6 @@ import { defineApiOperations } from '@inixiative/api-client/operation';
 import { createGithubCommit } from './createGithubCommit';
 import { createGithubPull } from './createGithubPull';
 import { createGithubRef } from './createGithubRef';
-import { createGithubTree } from './createGithubTree';
 import { fetchGithubBlob } from './fetchGithubBlob';
 import { fetchGithubCommit } from './fetchGithubCommit';
 import { fetchGithubIssue } from './fetchGithubIssue';
@@ -23,8 +22,7 @@ export const githubRepositoryOperations = defineApiOperations({
   'pulls.reviewThreads.read': fetchGithubPullReviewThreads,
   'issues.read': fetchGithubIssue,
   'issues.comments.read': fetchGithubIssueComments,
-  'trees.create': createGithubTree,
-  'commits.create': createGithubCommit,
   'refs.create': createGithubRef,
+  'commits.create': createGithubCommit,
   'pulls.create': createGithubPull,
 });
