@@ -21,6 +21,8 @@ type ChorusGrant = {
   readonly resourceId: string;
 };
 
+const errorText = (error: unknown) => String((error as Error)?.message ?? error).slice(0, 300);
+
 const isTimeoutError = (error: unknown) =>
   (error as Error)?.name === 'TimeoutError' || (error as Error)?.name === 'AbortError';
 
@@ -81,7 +83,7 @@ const thrownOutcome = <O extends ChorusOperation>(
   return {
     ok: false,
     failure: 'unreachable',
-    message: `Kingdom at ${endpoint} unreachable: ${String((error as Error)?.message ?? error).slice(0, 300)}`,
+    message: `Kingdom at ${endpoint} unreachable: ${errorText(error)}`,
   };
 };
 
@@ -147,16 +149,18 @@ export const makeKingdomChorusTransport = ({
     fresh: boolean,
     triedSignetId?: string,
   ): Promise<{ grant: ChorusGrant } | { outcome: ChorusCallOutcome<O> }> => {
-    const loaded = await signets().then(
-      (handles) => ({ handles }),
-      (error: unknown) => ({ error }),
-    );
+    const loaded = await Promise.resolve()
+      .then(signets)
+      .then(
+        (handles) => ({ handles }),
+        (error: unknown) => ({ error }),
+      );
     if ('error' in loaded)
       return {
         outcome: {
           ok: false,
           failure: 'unreachable',
-          message: `Could not load Kingdom Signets for ${endpoint}: ${String((loaded.error as Error)?.message ?? loaded.error).slice(0, 300)}`,
+          message: `Could not load Kingdom Signets for ${endpoint}: ${errorText(loaded.error)}`,
         },
       };
     const held = loaded.handles;

@@ -10,7 +10,9 @@ import { createChorusRemote } from '../src/providers/chorus/services/createChoru
 import { makeDirectChorusTransport } from '../src/providers/chorus/services/makeDirectChorusTransport';
 import { makeKingdomChorusTransport } from '../src/providers/chorus/services/makeKingdomChorusTransport';
 
-type SignetAccessHandle = Pick<SignetClient, 'signetId' | 'describe' | 'execute'>;
+type SignetAccessHandle = Awaited<
+  ReturnType<Parameters<typeof makeKingdomChorusTransport>[0]['signets']>
+>[number];
 
 const baseUrl = 'https://chorus.test/';
 const spoke = {
@@ -402,6 +404,11 @@ describe('makeKingdomChorusTransport', () => {
     expect(await call(async () => [])).toMatchObject({ ok: false, failure: 'no-token' });
     expect(
       await call(async () => {
+        throw Error('keychain locked');
+      }),
+    ).toMatchObject({ ok: false, failure: 'unreachable' });
+    expect(
+      await call(() => {
         throw Error('keychain locked');
       }),
     ).toMatchObject({ ok: false, failure: 'unreachable' });
