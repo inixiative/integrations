@@ -19,8 +19,6 @@ import {
   githubOperationNames,
   githubOperationSchema,
   narrowToArchiveCallFields,
-  subscriptionOperationNames,
-  subscriptionOperationSchema,
   threadOperationNames,
   threadOperationSchema,
   validateArchiveOperationLens,
@@ -52,7 +50,6 @@ describe('the Archive operation contract', () => {
       chorusOperationSchema.options,
       archiveOperationSchema.options,
       githubOperationSchema.options,
-      subscriptionOperationSchema.options,
     ];
     const all = groups.flat();
     expect(new Set(all).size).toBe(all.length);
@@ -61,7 +58,6 @@ describe('the Archive operation contract', () => {
       ...chorusOperationNames,
       ...archiveOperationNames,
       ...githubOperationNames,
-      ...subscriptionOperationNames,
     };
     for (const operation of all) expect(names[operation]).toBeDefined();
     for (const operation of archiveOperationSchema.options)

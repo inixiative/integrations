@@ -9,7 +9,6 @@ import {
   type CredentialMethod,
   type Provider,
   providerDefinitionSchema,
-  subscriptionCapacityRuntimeSchema,
   subscriptionRuntimeSchema,
 } from '../src/contracts';
 import { credentialAuth } from '../src/credentials/credentialAuth';
@@ -674,20 +673,19 @@ describe('model access', () => {
   ] as const) {
     it(`separates ${subscription} subscription use from ${api} inference`, () => {
       const native = findProvider(subscription);
-      expect(subscriptionCapacityRuntimeSchema.parse(subscription)).toBe(subscription);
+      expect(subscriptionRuntimeSchema.parse(subscription)).toBe(subscription);
       expect(native?.subscription).toBe(true);
       expect(native?.operations.map((op) => op.key)).toEqual(['subscription.use']);
       expect(findProvider(api)?.subscription).toBeFalsy();
       expect(findProvider(api)?.operations.map((op) => op.key)).toEqual(['inference.create']);
-      expect(subscriptionCapacityRuntimeSchema.safeParse(api).success).toBe(false);
+      expect(subscriptionRuntimeSchema.safeParse(api).success).toBe(false);
     });
   }
 
-  it('keeps Antigravity out of pasted credential and token release paths', () => {
-    expect(acceptedCredentialMethods('gemini')).toEqual([]);
-    expect(findProvider('gemini')?.delivery).toBe('installationSocket');
-    expect(subscriptionRuntimeSchema.safeParse('gemini').success).toBe(false);
-    expect(subscriptionRuntimeSchema.options).toEqual(['claude', 'codex', 'muse']);
+  it('accepts an Antigravity login as a bearer token, like the other subscription logins', () => {
+    expect(acceptedCredentialMethods('gemini')).toEqual(['bearer']);
+    expect(findProvider('gemini')?.delivery).toBeUndefined();
+    expect(subscriptionRuntimeSchema.options).toEqual(['claude', 'codex', 'muse', 'gemini']);
     expect(acceptedCredentialMethods('geminiApi')).toEqual(['apiKey']);
   });
 });

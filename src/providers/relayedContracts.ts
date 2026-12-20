@@ -13,10 +13,8 @@ import {
 import { z } from 'zod';
 import { chorusOperationSchema, chorusRelayedOperations } from './chorus/contracts';
 import { threadOperationSchema, threadRelayedOperations } from './foundry/contracts';
-import { subscriptionOperationSchema, subscriptionRelayedOperations } from './models/contracts';
 
 export const relayedOperations = {
-  ...subscriptionRelayedOperations,
   ...threadRelayedOperations,
   ...chorusRelayedOperations,
 } as const satisfies RelayedOperationCatalog;
@@ -30,7 +28,6 @@ export const relayedOperationSchema = z.enum(
 
 /** Relayed operations admitted through `access/execute` (excludes stream-open operations). */
 export const calledRelayedOperationSchema = z.enum([
-  ...subscriptionOperationSchema.options,
   ...threadOperationSchema.options,
   ...chorusOperationSchema.options,
 ]);

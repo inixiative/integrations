@@ -125,3 +125,25 @@ it('checks the released credential against its binding and caps renewed access a
   identity.integrationId = Bun.randomUUIDv7();
   await expect(run.releaseSubscription()).rejects.toThrow();
 });
+it('releases an Antigravity login as the refresh token its CLI renews from', async () => {
+  const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
+  const account = { ...preference, runtime: 'gemini', authentication: 'subscription' } as const;
+  const released = {
+    bindingId: id,
+    capacityId,
+    integrationId,
+    runtime: 'gemini',
+    accessToken: 'refresh',
+    expiresAt: null,
+  };
+  const client = {
+    post: async (action: string, body: unknown) =>
+      action === 'releaseSubscription' ? released : subscription.post(action, body),
+  };
+  const run = await resolveProjectRun(client, { ...request, preferences: [account] });
+  expect(await run.releaseSubscription()).toEqual({
+    runtime: 'gemini',
+    refreshToken: 'refresh',
+    expiresAt: Date.parse(run.binding.expiresAt),
+  });
+});

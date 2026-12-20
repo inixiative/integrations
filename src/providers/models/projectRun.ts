@@ -1,6 +1,6 @@
 import { type SignetClient, SignetHttpError } from '@inixiative/signet';
 import { z } from 'zod';
-import { type modelPreferenceSchema, subscriptionPath } from './contracts';
+import type { modelPreferenceSchema } from './contracts';
 
 export class InvalidProjectRun extends Error {
   constructor() {
@@ -18,7 +18,7 @@ export const runGatewayPath = (
   authentication: 'subscription' | 'api-key',
 ) =>
   authentication === 'subscription'
-    ? subscriptionPath(runtime)
+    ? '/api/v1/access/releaseSubscription'
     : `/api/v1/access/gateway/${id}${runtime === 'codex' ? '/v1' : ''}`;
 
 /** Resolve once per operation. Only a confirmed refusal before dispatch can advance a preference. */
@@ -104,7 +104,7 @@ export async function resolveProjectRun(
       return { secret: token.data.secret, expiresAt: deadline(token.data.expiresAt) };
     };
     const releaseSubscription = async () => {
-      if (authentication !== 'subscription' || runtime === 'gemini') throw new InvalidProjectRun();
+      if (authentication !== 'subscription') throw new InvalidProjectRun();
       const secret = z.string().regex(/^[^\s\0]{1,16000}$/);
       const result = z
         .object({
@@ -122,6 +122,8 @@ export async function resolveProjectRun(
       const { accessToken, idToken, accountId } = result.data;
       const expiresAt = deadline(result.data.expiresAt);
       if (runtime === 'claude') return { runtime, accessToken, expiresAt } as const;
+      // why: the Antigravity CLI renews from the refresh token on the host; that is the stored token.
+      if (runtime === 'gemini') return { runtime, refreshToken: accessToken, expiresAt } as const;
       if (!idToken || !accountId) throw new InvalidProjectRun();
       return { runtime, accessToken, idToken, accountId, expiresAt } as const;
     };
