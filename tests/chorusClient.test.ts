@@ -1,0 +1,522 @@
+import { describe, expect, test } from 'bun:test';
+import { generateKeyPairSync } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type ParsedSignetDescription, SignetClient, SignetHttpError } from '@inixiative/signet';
+import { verifySignetProof } from '@inixiative/signet/proof';
+import { type ChorusOperation, chorusResourceKind } from '../src/contracts';
+import { createChorusRemote } from '../src/providers/chorus/createChorusRemote';
+import { makeDirectChorusTransport } from '../src/providers/chorus/makeDirectChorusTransport';
+import { makeKingdomChorusTransport } from '../src/providers/chorus/makeKingdomChorusTransport';
+import type { SignetAccessHandle } from '../src/providers/chorus/signetAccessHandle';
+
+const baseUrl = 'https://chorus.test/';
+const spoke = {
+  ok: true,
+  result: {
+    rosterRevision: 'r1',
+    contributions: [
+      {
+        callId: '00000000-0000-4000-8000-000000000001',
+        domain: 'convention',
+        outcome: 'spoke',
+        snippets: ['Use the repo helper.'],
+        layers: [],
+        confidence: 0.9,
+      },
+    ],
+    elapsedMs: 5,
+  },
+};
+
+type SeenRequest = { path: string; authorization: string | null; body: unknown };
+
+const makeChorusHost = () => {
+  const seen: SeenRequest[] = [];
+  const send = async (request: Request) => {
+    const body = (await request.json()) as { projectId: string; input: { moment?: string } };
+    const path = new URL(request.url).pathname;
+    seen.push({ path, authorization: request.headers.get('authorization'), body });
+    if (request.headers.get('authorization') !== 'Bearer devtoken')
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    if (!path.startsWith('/operations/chorus.'))
+      return Response.json({ error: 'unknown_operation' }, { status: 404 });
+    const reply = body.input.moment;
+    if (reply === '400')
+      return Response.json({ ok: false, refusal: 'invalid_request' }, { status: 400 });
+    if (reply === '500') return Response.json({ ok: false, refusal: 'failed' }, { status: 500 });
+    if (reply === 'warming') return Response.json({ ok: false, refusal: 'chorus_warming' });
+    if (reply === 'off contract') return Response.json({ hello: 'world' });
+    if (reply === 'never')
+      await new Promise((_, reject) =>
+        request.signal.addEventListener('abort', () => reject(request.signal.reason)),
+      );
+    return Response.json(spoke);
+  };
+  return { seen, send };
+};
+
+const token = (value: string | undefined) => async () => value;
+const advise = (moment: string) => ({ moment, deadlineMs: 1_000 });
+
+describe('makeDirectChorusTransport', () => {
+  test('posts {projectId, input} to operations/<operation> with the bearer and returns the outcome', async () => {
+    const { seen, send } = makeChorusHost();
+    const transport = makeDirectChorusTransport({ baseUrl, send }, token('devtoken'));
+    const outcome = await transport(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('hi') },
+      5_000,
+    );
+    expect(outcome).toEqual(spoke as never);
+    expect(seen).toEqual([
+      {
+        path: '/operations/chorus.advise',
+        authorization: 'Bearer devtoken',
+        body: { projectId: 'p1', input: advise('hi') },
+      },
+    ]);
+  });
+
+  test('a wrong token is rejected, naming the status and the host’s error', async () => {
+    const { send } = makeChorusHost();
+    const outcome = await makeDirectChorusTransport({ baseUrl, send }, token('nope'))(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('hi') },
+      5_000,
+    );
+    expect(outcome).toEqual({
+      ok: false,
+      failure: 'rejected',
+      message: 'Chorus answered 401 (unauthorized)',
+    });
+  });
+
+  test('no token is a no-token failure and no request is sent', async () => {
+    const { seen, send } = makeChorusHost();
+    const outcome = await makeDirectChorusTransport({ baseUrl, send }, token(undefined))(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('hi') },
+      5_000,
+    );
+    expect(outcome).toMatchObject({ ok: false, failure: 'no-token' });
+    expect(seen).toHaveLength(0);
+  });
+
+  test('a base URL with a path keeps it, and a path the host does not serve is rejected', async () => {
+    const { seen, send } = makeChorusHost();
+    const transport = makeDirectChorusTransport(
+      { baseUrl: `${baseUrl}nested`, send },
+      token('devtoken'),
+    );
+    const outcome = await transport(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('hi') },
+      5_000,
+    );
+    expect(seen[0]?.path).toBe('/nested/operations/chorus.advise');
+    expect(outcome).toEqual({
+      ok: false,
+      failure: 'rejected',
+      message: 'Chorus answered 404 (unknown_operation)',
+    });
+  });
+
+  test('400 is invalid_request, 500 carries the host’s refusal, and a 200 refusal passes through', async () => {
+    const { send } = makeChorusHost();
+    const transport = makeDirectChorusTransport({ baseUrl, send }, token('devtoken'));
+    const call = (moment: string) =>
+      transport('chorus.advise', { projectId: 'p1', input: advise(moment) }, 5_000);
+    expect(await call('400')).toMatchObject({ ok: false, refusal: 'invalid_request' });
+    expect(await call('500')).toEqual({ ok: false, refusal: 'failed' });
+    expect(await call('warming')).toEqual({ ok: false, refusal: 'chorus_warming' });
+  });
+
+  test('a body off the contract is invalid-response', async () => {
+    const { send } = makeChorusHost();
+    const outcome = await makeDirectChorusTransport({ baseUrl, send }, token('devtoken'))(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('off contract') },
+      5_000,
+    );
+    expect(outcome).toMatchObject({ ok: false, failure: 'invalid-response' });
+  });
+
+  test('no answer in time is a timeout', async () => {
+    const { send } = makeChorusHost();
+    const outcome = await makeDirectChorusTransport({ baseUrl, send }, token('devtoken'))(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('never') },
+      50,
+    );
+    expect(outcome).toEqual({
+      ok: false,
+      failure: 'timeout',
+      message: 'Chorus did not answer within 50ms',
+    });
+  });
+
+  test('a host that cannot be reached is unreachable', async () => {
+    const send = async () => {
+      throw new TypeError('connection refused');
+    };
+    const outcome = await makeDirectChorusTransport({ baseUrl, send }, token('devtoken'))(
+      'chorus.advise',
+      { projectId: 'p1', input: advise('hi') },
+      5_000,
+    );
+    expect(outcome).toMatchObject({ ok: false, failure: 'unreachable' });
+  });
+});
+
+describe('createChorusRemote', () => {
+  test('an input off the schema is invalid_request and never reaches the transport', async () => {
+    let sent = 0;
+    const remote = createChorusRemote({
+      projectId: 'p1',
+      endpoint: baseUrl,
+      transport: async () => {
+        sent += 1;
+        return spoke as never;
+      },
+    });
+    const outcome = await remote.call('chorus.advise', { moment: '', deadlineMs: 1_000 });
+    expect(outcome).toMatchObject({ ok: false, refusal: 'invalid_request' });
+    expect(sent).toBe(0);
+  });
+
+  test('sends its project id and waits deadlineMs plus slack, or the operation’s own timeout', async () => {
+    const calls: { projectId: string; timeoutMs: number }[] = [];
+    const remote = createChorusRemote({
+      projectId: 'p1',
+      endpoint: baseUrl,
+      transport: async (_operation, call, timeoutMs) => {
+        calls.push({ projectId: call.projectId, timeoutMs });
+        return spoke as never;
+      },
+    });
+    await remote.call('chorus.advise', advise('hi'));
+    await remote.call('chorus.advise', { moment: 'hi' });
+    expect(calls).toEqual([
+      { projectId: 'p1', timeoutMs: 6_000 },
+      { projectId: 'p1', timeoutMs: 60_000 },
+    ]);
+  });
+});
+
+const chorusGrant = () => ({
+  projectId: Bun.randomUUIDv7(),
+  integrationId: Bun.randomUUIDv7(),
+  resourceId: Bun.randomUUIDv7(),
+});
+
+const descriptionOf = (
+  signetId: string,
+  grant: ReturnType<typeof chorusGrant>,
+  operations: ChorusOperation[],
+): ParsedSignetDescription => ({
+  signetId,
+  name: 'Test Signet',
+  expiresAt: null,
+  lifecycle: 'ongoing',
+  taskId: null,
+  currentRevision: 1,
+  remainingRequests: null,
+  dropped: [],
+  operations: operations.map((key) => ({
+    key,
+    name: key,
+    resources: [
+      {
+        id: grant.resourceId,
+        name: 'Chorus',
+        kind: chorusResourceKind,
+        externalId: grant.projectId,
+        integrationId: grant.integrationId,
+        provider: 'chorus',
+      },
+    ],
+  })),
+});
+
+const advised = (rosterRevision: string) => ({
+  executionId: Bun.randomUUIDv7(),
+  result: { rosterRevision, contributions: [], elapsedMs: 5 },
+});
+
+describe('makeKingdomChorusTransport', () => {
+  test('maps Kingdom’s structured refusals, checks the result, and describes again once on an unstructured 403', async () => {
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    let describes = 0;
+    let next: 'warming' | 'offline' | 'timeout' | 'off contract' | 'answer' = 'warming';
+    const handle: SignetAccessHandle = {
+      signetId,
+      describe: async () => {
+        describes += 1;
+        return descriptionOf(signetId, grant, ['chorus.advise']);
+      },
+      execute: async (request) => {
+        if (next === 'warming')
+          throw new SignetHttpError(
+            503,
+            'chorus_warming; execution x',
+            'chorus_warming',
+            'Warming up',
+          );
+        if (next === 'offline') throw new SignetHttpError(503, 'host_offline', 'host_offline');
+        if (next === 'timeout')
+          throw new SignetHttpError(504, 'host_timeout; execution x', 'host_timeout');
+        if (next === 'off contract')
+          return { executionId: Bun.randomUUIDv7(), result: { bogus: true } };
+        if (request.input.resourceId !== grant.resourceId)
+          throw new SignetHttpError(403, 'Resource rotated');
+        return advised('rev-rotated');
+      },
+    };
+    const { transport } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      signets: async () => [handle],
+    });
+    const call = (moment: string, projectId = grant.projectId) =>
+      transport('chorus.advise', { projectId, input: { moment } }, 5_000);
+
+    expect(await call('a')).toEqual({
+      ok: false,
+      refusal: 'chorus_warming',
+      message: 'Warming up',
+    });
+    next = 'offline';
+    expect(await call('b')).toEqual({
+      ok: false,
+      refusal: 'chorus_unavailable',
+      message: 'host_offline',
+    });
+    next = 'timeout';
+    expect(await call('c')).toMatchObject({ ok: false, failure: 'timeout' });
+    next = 'off contract';
+    expect(await call('d')).toMatchObject({ ok: false, failure: 'invalid-response' });
+
+    next = 'answer';
+    const describesBefore = describes;
+    grant.resourceId = Bun.randomUUIDv7();
+    expect(await call('e')).toEqual({
+      ok: true,
+      result: { rosterRevision: 'rev-rotated', contributions: [], elapsedMs: 5 },
+    });
+    expect(describes).toBe(describesBefore + 1);
+
+    expect(await call('f', Bun.randomUUIDv7())).toMatchObject({
+      ok: false,
+      refusal: 'unknown_project',
+    });
+  });
+
+  test('a structured 403 is the host’s answer; an unstructured 403 moves on to the next Signet', async () => {
+    const grant = chorusGrant();
+    let describes = 0;
+    let executes = 0;
+    let hostUnavailable = true;
+    const makeHandle = (refuses: boolean): SignetAccessHandle => {
+      const signetId = Bun.randomUUIDv7();
+      return {
+        signetId,
+        describe: async () => {
+          describes += 1;
+          return descriptionOf(signetId, grant, ['chorus.advise']);
+        },
+        execute: async () => {
+          executes += 1;
+          if (hostUnavailable)
+            throw new SignetHttpError(403, 'host_unavailable', 'host_unavailable');
+          if (refuses) throw new SignetHttpError(403, 'Signet quota exhausted');
+          return advised('rev-second-signet');
+        },
+      };
+    };
+    const handles = [makeHandle(true), makeHandle(false)];
+    const { transport } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      signets: async () => handles,
+    });
+    const call = () =>
+      transport('chorus.advise', { projectId: grant.projectId, input: { moment: 'a' } }, 5_000);
+
+    expect(await call()).toEqual({
+      ok: false,
+      refusal: 'chorus_unavailable',
+      message: 'host_unavailable',
+    });
+    expect({ describes, executes }).toEqual({ describes: 1, executes: 1 });
+
+    hostUnavailable = false;
+    expect(await call()).toEqual({
+      ok: true,
+      result: { rosterRevision: 'rev-second-signet', contributions: [], elapsedMs: 5 },
+    });
+  });
+
+  test('describes each Signet once across calls and callers until invalidated', async () => {
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    let describes = 0;
+    const timeouts: (number | undefined)[] = [];
+    const handle: SignetAccessHandle = {
+      signetId,
+      describe: async () => {
+        describes += 1;
+        await Bun.sleep(5);
+        return descriptionOf(signetId, grant, ['chorus.advise']);
+      },
+      execute: async (_request, options) => {
+        timeouts.push(options?.timeoutMs);
+        return advised('rev-1');
+      },
+    };
+    const { transport, invalidate } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      signets: async () => [handle],
+    });
+    const call = () =>
+      transport('chorus.advise', { projectId: grant.projectId, input: { moment: 'a' } }, 12_000);
+
+    await Promise.all([call(), call()]);
+    await call();
+    expect(describes).toBe(1);
+    expect(timeouts).toEqual([12_000, 12_000, 12_000]);
+
+    invalidate();
+    await call();
+    expect(describes).toBe(2);
+  });
+
+  test('no Signet is no-token, and Signets that cannot be loaded are unreachable', async () => {
+    const call = (signets: () => Promise<readonly SignetAccessHandle[]>) =>
+      makeKingdomChorusTransport({ endpoint: 'kingdom:test', signets }).transport(
+        'chorus.advise',
+        { projectId: Bun.randomUUIDv7(), input: { moment: 'a' } },
+        5_000,
+      );
+    expect(await call(async () => [])).toMatchObject({ ok: false, failure: 'no-token' });
+    expect(
+      await call(async () => {
+        throw Error('keychain locked');
+      }),
+    ).toMatchObject({ ok: false, failure: 'unreachable' });
+  });
+
+  test('over HTTP with a real SignetClient and its DPoP proofs', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'integrations-chorus-client-'));
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    const accessToken = `kingdom_${'A'.repeat(43)}`;
+    const keyFile = join(directory, 'installation-key.json');
+    const credentialFile = join(directory, `signet-${signetId}.json`);
+    const nonce = 'N'.repeat(43);
+    let warming = false;
+
+    const kingdom = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      async fetch(request) {
+        const { origin, pathname } = new URL(request.url);
+        if (pathname === '/api/v1/access/nonce') return Response.json({ data: { nonce } });
+        if (request.headers.get('authorization') !== `DPoP ${accessToken}`)
+          return new Response('Unauthorized', { status: 401 });
+        const proof = await verifySignetProof({
+          proof: request.headers.get('dpop') ?? '',
+          url: `${origin}${pathname}`,
+          method: 'POST',
+          now: new Date(),
+          token: accessToken,
+        });
+        if (proof.nonce !== nonce) return new Response('Bad nonce', { status: 401 });
+        if (pathname === '/api/v1/access/describe') {
+          const { dropped: _dropped, ...described } = descriptionOf(signetId, grant, [
+            'chorus.conventions',
+          ]);
+          return Response.json({ data: described });
+        }
+        if (pathname !== '/api/v1/access/execute')
+          return new Response('Not found', { status: 404 });
+        const body = (await request.json()) as {
+          integrationId: string;
+          input: { resourceId: string; domain: string };
+        };
+        expect(body.integrationId).toBe(grant.integrationId);
+        expect(body.input.resourceId).toBe(grant.resourceId);
+        if (warming)
+          return Response.json(
+            {
+              message: 'chorus_warming; execution exec-1',
+              details: [{ code: 'chorus_warming', message: 'Chorus host is warming' }],
+            },
+            { status: 503 },
+          );
+        return Response.json({
+          data: {
+            executionId: Bun.randomUUIDv7(),
+            result: {
+              domain: body.input.domain,
+              found: true,
+              title: 'Authentication',
+              summary: 'Use requireAuth.',
+              rosterRevision: 'rev-1',
+            },
+          },
+        });
+      },
+    });
+
+    try {
+      const origin = `http://127.0.0.1:${kingdom.port}`;
+      const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+      writeFileSync(keyFile, JSON.stringify(privateKey.export({ format: 'jwk' })), { mode: 0o600 });
+      writeFileSync(
+        credentialFile,
+        JSON.stringify({
+          url: origin,
+          signetId,
+          enrollmentId: Bun.randomUUIDv7(),
+          keyFile,
+          lifecycle: 'ongoing',
+          taskId: null,
+          accessToken,
+          tokenType: 'DPoP',
+          expiresAt: new Date(Date.now() + 300_000).toISOString(),
+          renewalCredential: `signet_renew_${'R'.repeat(43)}`,
+          renewalExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+          idleExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        }),
+        { mode: 0o600 },
+      );
+      const endpoint = `kingdom:127.0.0.1:${kingdom.port}`;
+      const { transport } = makeKingdomChorusTransport({
+        endpoint,
+        signets: async () => [new SignetClient(origin, credentialFile, signetId)],
+      });
+      const remote = createChorusRemote({ projectId: grant.projectId, endpoint, transport });
+
+      expect(await remote.call('chorus.conventions', { domain: 'auth' })).toEqual({
+        ok: true,
+        result: {
+          domain: 'auth',
+          found: true,
+          title: 'Authentication',
+          summary: 'Use requireAuth.',
+          rosterRevision: 'rev-1',
+        },
+      });
+      warming = true;
+      expect(await remote.call('chorus.conventions', { domain: 'auth' })).toEqual({
+        ok: false,
+        refusal: 'chorus_warming',
+        message: 'Chorus host is warming',
+      });
+    } finally {
+      await kingdom.stop(true);
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});

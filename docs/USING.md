@@ -106,6 +106,28 @@ The input (`ProviderOperationInput`) is checked by the operation against the pro
 
 Gmail's operations: `messages.list` on a `label` (the newest message ids in it, with `pageToken` in `input` for the next page), `messages.read` on one `message`, and `messages.readBatch` on up to 100 `message` resources in one multipart call.
 
+## Call a Chorus
+
+A project's Chorus is one client, `ChorusRemote`, over a transport you choose. Why one client: Foundry and Oracle both call `chorus.*` operations, and each used to carry its own copy of the outcome types.
+
+```ts
+import { createChorusRemote } from '@inixiative/integrations/providers/chorus/createChorusRemote';
+import { makeDirectChorusTransport } from '@inixiative/integrations/providers/chorus/makeDirectChorusTransport';
+import { makeKingdomChorusTransport } from '@inixiative/integrations/providers/chorus/makeKingdomChorusTransport';
+
+const direct = makeDirectChorusTransport({ baseUrl: chorusUrl }, readChorusToken);
+const { transport, invalidate } = makeKingdomChorusTransport({ endpoint, signets });
+
+const chorus = createChorusRemote({ projectId, endpoint: chorusUrl, transport: direct });
+const outcome = await chorus.call('chorus.advise', { moment, deadlineMs: 10_000 });
+```
+
+- **`createChorusRemote({ projectId, endpoint, transport })`** checks each input against the operation's schema before it leaves (a bad one comes back as the refusal `invalid_request` and is never sent). A call waits its own `deadlineMs` plus five seconds, or the operation's `chorusOperationTimeoutMs` when it has none. `endpoint` is only a label you show.
+- **`makeDirectChorusTransport(client, token)`** reaches a Chorus host at `client.baseUrl` with a bearer token, one `callChorusOperation` request per call (`POST operations/<operation>` with `{ projectId, input }`). `token` is read on every call; when it answers nothing the outcome is the failure `no-token` and no request is sent. `client.send` is the test double.
+- **`makeKingdomChorusTransport({ endpoint, signets })`** runs the same operations through Kingdom's `access/execute`. `signets` answers the Signets you hold (a `SignetClient` is one); the transport finds the Signet whose description grants the operation on the project's Chorus resource and executes through it. Descriptions are kept until you call `invalidate()` (do so when Kingdom tells you grants changed). An unstructured `401` or `403` describes again once and tries your other Signets first.
+
+Every call ends in a `ChorusCallOutcome`, never a throw: `{ ok: true, result }`, the host's refusal `{ ok: false, refusal, message? }` (`chorus_warming`, `unknown_project`, ...), or a `ChorusFailure` `{ ok: false, failure, message }` when no outcome came back: `no-token`, `timeout`, `unreachable`, `rejected` (the server turned the request away) or `invalid-response` (the answer was off the contract).
+
 ## Credentials
 
 ```ts

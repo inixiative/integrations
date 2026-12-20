@@ -1,0 +1,250 @@
+import { type ParsedSignetDescription, SignetHttpError } from '@inixiative/signet';
+import { ZodError } from 'zod';
+import type { ChorusCallOutcome } from './chorusCallOutcome';
+import type { ChorusTransport } from './chorusTransport';
+import {
+  type ChorusOperation,
+  chorusRefusalSchema,
+  chorusRelayedOperations,
+  chorusResourceKind,
+} from './contracts';
+import type { SignetAccessHandle } from './signetAccessHandle';
+
+type ChorusGrant = {
+  readonly handle: SignetAccessHandle;
+  readonly integrationId: string;
+  readonly resourceId: string;
+};
+
+const isTimeoutError = (error: unknown) =>
+  (error as Error)?.name === 'TimeoutError' || (error as Error)?.name === 'AbortError';
+
+const isStaleGrantError = (error: unknown) =>
+  error instanceof SignetHttpError &&
+  (error.status === 401 || error.status === 403) &&
+  !error.refusal;
+
+const signetHttpErrorOutcome = <O extends ChorusOperation>(
+  error: SignetHttpError,
+  timeoutMs: number,
+): ChorusCallOutcome<O> => {
+  if (error.refusal === 'host_timeout' || error.status === 504)
+    return {
+      ok: false,
+      failure: 'timeout',
+      message:
+        error.refusalMessage ?? error.detail ?? `Chorus did not answer within ${timeoutMs}ms`,
+    };
+  if (error.refusal === 'host_offline' || error.refusal === 'host_unavailable')
+    return {
+      ok: false,
+      refusal: 'chorus_unavailable',
+      message: error.refusalMessage ?? error.detail ?? error.refusal,
+    };
+  const refusal = chorusRefusalSchema.safeParse(error.refusal);
+  if (!refusal.success)
+    return {
+      ok: false,
+      failure: 'rejected',
+      message: error.detail ?? `Kingdom refused Chorus request (${error.status})`,
+    };
+  const message = error.refusalMessage ?? error.detail;
+  return { ok: false, refusal: refusal.data, ...(message ? { message } : {}) };
+};
+
+const thrownOutcome = <O extends ChorusOperation>(
+  error: unknown,
+  endpoint: string,
+  timeoutMs: number,
+): ChorusCallOutcome<O> => {
+  if (error instanceof SignetHttpError) return signetHttpErrorOutcome(error, timeoutMs);
+  if (error instanceof ZodError)
+    return {
+      ok: false,
+      failure: 'invalid-response',
+      message: `Kingdom response off contract: ${error.issues[0]?.message ?? error.message}`.slice(
+        0,
+        300,
+      ),
+    };
+  if (isTimeoutError(error))
+    return {
+      ok: false,
+      failure: 'timeout',
+      message: `Chorus via Kingdom did not answer within ${timeoutMs}ms`,
+    };
+  return {
+    ok: false,
+    failure: 'unreachable',
+    message: `Kingdom at ${endpoint} unreachable: ${String((error as Error)?.message ?? error).slice(0, 300)}`,
+  };
+};
+
+export const makeKingdomChorusTransport = ({
+  endpoint,
+  signets,
+}: {
+  readonly endpoint: string;
+  readonly signets: () => Promise<readonly SignetAccessHandle[]>;
+}): { readonly transport: ChorusTransport; invalidate(): void } => {
+  let generation = 0;
+  const descriptions = new Map<string, ParsedSignetDescription>();
+  const describing = new Map<string, Promise<ParsedSignetDescription>>();
+
+  const invalidate = () => {
+    generation += 1;
+    descriptions.clear();
+    describing.clear();
+  };
+
+  const describe = async (
+    handle: SignetAccessHandle,
+    signal: AbortSignal,
+    timeoutMs: number,
+    fresh: boolean,
+  ) => {
+    const known = fresh ? undefined : descriptions.get(handle.signetId);
+    if (known) return known;
+    const pending = fresh ? undefined : describing.get(handle.signetId);
+    if (pending) return pending;
+    const startedIn = generation;
+    const load = handle.describe({ signal, timeoutMs }).then((description) => {
+      if (startedIn === generation) descriptions.set(handle.signetId, description);
+      return description;
+    });
+    describing.set(handle.signetId, load);
+    try {
+      return await load;
+    } finally {
+      if (describing.get(handle.signetId) === load) describing.delete(handle.signetId);
+    }
+  };
+
+  const grantIn = (
+    handle: SignetAccessHandle,
+    description: ParsedSignetDescription,
+    operation: ChorusOperation,
+    projectId: string,
+  ): ChorusGrant | undefined => {
+    const resource = description.operations
+      .find((described) => described.key === operation)
+      ?.resources.find(
+        (candidate) => candidate.kind === chorusResourceKind && candidate.externalId === projectId,
+      );
+    return resource && { handle, integrationId: resource.integrationId, resourceId: resource.id };
+  };
+
+  const findGrant = async <O extends ChorusOperation>(
+    operation: O,
+    projectId: string,
+    signal: AbortSignal,
+    timeoutMs: number,
+    fresh: boolean,
+    triedSignetId?: string,
+  ): Promise<{ grant: ChorusGrant } | { outcome: ChorusCallOutcome<O> }> => {
+    const held = await signets().catch((error: unknown) => error as Error);
+    if (held instanceof Error)
+      return {
+        outcome: {
+          ok: false,
+          failure: 'unreachable',
+          message: `Could not load Kingdom Signets for ${endpoint}: ${held.message.slice(0, 300)}`,
+        },
+      };
+    if (!held.length)
+      return {
+        outcome: {
+          ok: false,
+          failure: 'no-token',
+          message: `No Kingdom Signet available for ${endpoint}`,
+        },
+      };
+    const ordered = [
+      ...held.filter((handle) => handle.signetId !== triedSignetId),
+      ...held.filter((handle) => handle.signetId === triedSignetId),
+    ];
+    let firstFailure: ChorusCallOutcome<O> | undefined;
+    for (const handle of ordered) {
+      if (signal.aborted)
+        return {
+          outcome: {
+            ok: false,
+            failure: 'timeout',
+            message: `Chorus via Kingdom did not answer within ${timeoutMs}ms`,
+          },
+        };
+      const description = await describe(handle, signal, timeoutMs, fresh).catch(
+        (error: unknown) => {
+          descriptions.delete(handle.signetId);
+          firstFailure ??= thrownOutcome<O>(error, endpoint, timeoutMs);
+        },
+      );
+      const grant = description && grantIn(handle, description, operation, projectId);
+      if (grant) return { grant };
+    }
+    return {
+      outcome: firstFailure ?? {
+        ok: false,
+        refusal: 'unknown_project',
+        message: `No Kingdom Chorus grant for ${operation} on project ${projectId}`,
+      },
+    };
+  };
+
+  const execute = async <O extends ChorusOperation>(
+    grant: ChorusGrant,
+    operation: O,
+    input: Record<string, unknown>,
+    signal: AbortSignal,
+    timeoutMs: number,
+  ): Promise<ChorusCallOutcome<O>> => {
+    const { result } = await grant.handle.execute(
+      {
+        integrationId: grant.integrationId,
+        operation,
+        input: { ...input, resourceId: grant.resourceId },
+      },
+      { signal, timeoutMs },
+    );
+    const parsed = chorusRelayedOperations[operation].result.safeParse(result);
+    if (!parsed.success)
+      return {
+        ok: false,
+        failure: 'invalid-response',
+        message: `Chorus's ${operation} answer via Kingdom is not the contract's result`,
+      };
+    // why: the result schema is this operation's own, which the lookup by key cannot show the compiler.
+    return { ok: true, result: parsed.data } as ChorusCallOutcome<O>;
+  };
+
+  const transport: ChorusTransport = async (operation, call, timeoutMs) => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const input = call.input as Record<string, unknown>;
+    const found = await findGrant(operation, call.projectId, signal, timeoutMs, false);
+    if ('outcome' in found) return found.outcome;
+    try {
+      return await execute(found.grant, operation, input, signal, timeoutMs);
+    } catch (error) {
+      if (!isStaleGrantError(error)) return thrownOutcome(error, endpoint, timeoutMs);
+    }
+    const staleSignetId = found.grant.handle.signetId;
+    descriptions.delete(staleSignetId);
+    const refound = await findGrant(
+      operation,
+      call.projectId,
+      signal,
+      timeoutMs,
+      true,
+      staleSignetId,
+    );
+    if ('outcome' in refound) return refound.outcome;
+    try {
+      return await execute(refound.grant, operation, input, signal, timeoutMs);
+    } catch (error) {
+      if (isStaleGrantError(error)) descriptions.delete(refound.grant.handle.signetId);
+      return thrownOutcome(error, endpoint, timeoutMs);
+    }
+  };
+
+  return { transport, invalidate };
+};
