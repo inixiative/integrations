@@ -68,7 +68,7 @@ const thrownOutcome = <O extends ChorusOperation>(
   if (error instanceof ZodError)
     return {
       ok: false,
-      failure: 'invalid-response',
+      failure: 'invalid_response',
       message: `Kingdom response off contract: ${error.issues[0]?.message ?? error.message}`.slice(
         0,
         300,
@@ -89,10 +89,10 @@ const thrownOutcome = <O extends ChorusOperation>(
 
 export const makeKingdomChorusTransport = ({
   endpoint,
-  signets,
+  fetchSignets,
 }: {
   readonly endpoint: string;
-  readonly signets: () => Promise<readonly SignetAccessHandle[]>;
+  readonly fetchSignets: () => Promise<readonly SignetAccessHandle[]>;
 }): { readonly transport: ChorusTransport; invalidate(): void } => {
   let generation = 0;
   const descriptions = new Map<string, ParsedSignetDescription>();
@@ -141,7 +141,7 @@ export const makeKingdomChorusTransport = ({
     return resource && { handle, integrationId: resource.integrationId, resourceId: resource.id };
   };
 
-  const findGrant = async <O extends ChorusOperation>(
+  const fetchChorusGrant = async <O extends ChorusOperation>(
     operation: O,
     projectId: string,
     signal: AbortSignal,
@@ -150,7 +150,7 @@ export const makeKingdomChorusTransport = ({
     triedSignetId?: string,
   ): Promise<{ grant: ChorusGrant } | { outcome: ChorusCallOutcome<O> }> => {
     const loaded = await Promise.resolve()
-      .then(signets)
+      .then(fetchSignets)
       .then(
         (handles) => ({ handles }),
         (error: unknown) => ({ error }),
@@ -168,7 +168,7 @@ export const makeKingdomChorusTransport = ({
       return {
         outcome: {
           ok: false,
-          failure: 'no-token',
+          failure: 'no_token',
           message: `No Kingdom Signet available for ${endpoint}`,
         },
       };
@@ -223,7 +223,7 @@ export const makeKingdomChorusTransport = ({
     if (!parsed.success)
       return {
         ok: false,
-        failure: 'invalid-response',
+        failure: 'invalid_response',
         message: `Chorus's ${operation} answer via Kingdom is not the contract's result`,
       };
     // why: the result schema is this operation's own, which the lookup by key cannot show the compiler.
@@ -233,7 +233,7 @@ export const makeKingdomChorusTransport = ({
   const transport: ChorusTransport = async (operation, call, timeoutMs) => {
     const signal = AbortSignal.timeout(timeoutMs);
     const input = call.input as Record<string, unknown>;
-    const found = await findGrant(operation, call.projectId, signal, timeoutMs, false);
+    const found = await fetchChorusGrant(operation, call.projectId, signal, timeoutMs, false);
     if ('outcome' in found) return found.outcome;
     try {
       return await execute(found.grant, operation, input, signal, timeoutMs);
@@ -242,7 +242,7 @@ export const makeKingdomChorusTransport = ({
     }
     const staleSignetId = found.grant.handle.signetId;
     descriptions.delete(staleSignetId);
-    const refound = await findGrant(
+    const refound = await fetchChorusGrant(
       operation,
       call.projectId,
       signal,

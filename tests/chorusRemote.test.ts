@@ -11,7 +11,7 @@ import { makeDirectChorusTransport } from '../src/providers/chorus/services/make
 import { makeKingdomChorusTransport } from '../src/providers/chorus/services/makeKingdomChorusTransport';
 
 type SignetAccessHandle = Awaited<
-  ReturnType<Parameters<typeof makeKingdomChorusTransport>[0]['signets']>
+  ReturnType<Parameters<typeof makeKingdomChorusTransport>[0]['fetchSignets']>
 >[number];
 
 const baseUrl = 'https://chorus.test/';
@@ -96,14 +96,14 @@ describe('makeDirectChorusTransport', () => {
     });
   });
 
-  test('no token is a no-token failure and no request is sent', async () => {
+  test('no token is a no_token failure and no request is sent', async () => {
     const { seen, send } = makeChorusHost();
     const outcome = await makeDirectChorusTransport({ baseUrl, send }, token(undefined))(
       'chorus.advise',
       { projectId: 'p1', input: advise('hi') },
       5_000,
     );
-    expect(outcome).toMatchObject({ ok: false, failure: 'no-token' });
+    expect(outcome).toMatchObject({ ok: false, failure: 'no_token' });
     expect(seen).toHaveLength(0);
   });
 
@@ -136,14 +136,14 @@ describe('makeDirectChorusTransport', () => {
     expect(await call('warming')).toEqual({ ok: false, refusal: 'chorus_warming' });
   });
 
-  test('a body off the contract is invalid-response', async () => {
+  test('a body off the contract is invalid_response', async () => {
     const { send } = makeChorusHost();
     const outcome = await makeDirectChorusTransport({ baseUrl, send }, token('devtoken'))(
       'chorus.advise',
       { projectId: 'p1', input: advise('off contract') },
       5_000,
     );
-    expect(outcome).toMatchObject({ ok: false, failure: 'invalid-response' });
+    expect(outcome).toMatchObject({ ok: false, failure: 'invalid_response' });
   });
 
   test('no answer in time is a timeout', async () => {
@@ -280,7 +280,7 @@ describe('makeKingdomChorusTransport', () => {
     };
     const { transport } = makeKingdomChorusTransport({
       endpoint: 'kingdom:test',
-      signets: async () => [handle],
+      fetchSignets: async () => [handle],
     });
     const call = (moment: string, projectId = grant.projectId) =>
       transport('chorus.advise', { projectId, input: { moment } }, 5_000);
@@ -299,7 +299,7 @@ describe('makeKingdomChorusTransport', () => {
     next = 'timeout';
     expect(await call('c')).toMatchObject({ ok: false, failure: 'timeout' });
     next = 'off contract';
-    expect(await call('d')).toMatchObject({ ok: false, failure: 'invalid-response' });
+    expect(await call('d')).toMatchObject({ ok: false, failure: 'invalid_response' });
 
     next = 'answer';
     const describesBefore = describes;
@@ -341,7 +341,7 @@ describe('makeKingdomChorusTransport', () => {
     const handles = [makeHandle(true), makeHandle(false)];
     const { transport } = makeKingdomChorusTransport({
       endpoint: 'kingdom:test',
-      signets: async () => handles,
+      fetchSignets: async () => handles,
     });
     const call = () =>
       transport('chorus.advise', { projectId: grant.projectId, input: { moment: 'a' } }, 5_000);
@@ -379,7 +379,7 @@ describe('makeKingdomChorusTransport', () => {
     };
     const { transport, invalidate } = makeKingdomChorusTransport({
       endpoint: 'kingdom:test',
-      signets: async () => [handle],
+      fetchSignets: async () => [handle],
     });
     const call = () =>
       transport('chorus.advise', { projectId: grant.projectId, input: { moment: 'a' } }, 12_000);
@@ -394,14 +394,14 @@ describe('makeKingdomChorusTransport', () => {
     expect(describes).toBe(2);
   });
 
-  test('no Signet is no-token, and Signets that cannot be loaded are unreachable', async () => {
-    const call = (signets: () => Promise<readonly SignetAccessHandle[]>) =>
-      makeKingdomChorusTransport({ endpoint: 'kingdom:test', signets }).transport(
+  test('no Signet is no_token, and Signets that cannot be loaded are unreachable', async () => {
+    const call = (fetchSignets: () => Promise<readonly SignetAccessHandle[]>) =>
+      makeKingdomChorusTransport({ endpoint: 'kingdom:test', fetchSignets }).transport(
         'chorus.advise',
         { projectId: Bun.randomUUIDv7(), input: { moment: 'a' } },
         5_000,
       );
-    expect(await call(async () => [])).toMatchObject({ ok: false, failure: 'no-token' });
+    expect(await call(async () => [])).toMatchObject({ ok: false, failure: 'no_token' });
     expect(
       await call(async () => {
         throw Error('keychain locked');
@@ -507,7 +507,7 @@ describe('makeKingdomChorusTransport', () => {
       const endpoint = `kingdom:127.0.0.1:${kingdom.port}`;
       const { transport } = makeKingdomChorusTransport({
         endpoint,
-        signets: async () => [new SignetClient(origin, credentialFile, signetId)],
+        fetchSignets: async () => [new SignetClient(origin, credentialFile, signetId)],
       });
       const remote = createChorusRemote({ projectId: grant.projectId, endpoint, transport });
 

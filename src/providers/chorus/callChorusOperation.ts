@@ -7,7 +7,7 @@ import { chorusOperationSchema } from './contracts';
 const hostErrorSchema = z.object({ error: z.string() });
 
 export const callChorusOperation = makeApiOperation({
-  key: 'chorus.operation.call',
+  key: 'operations.call',
   idempotent: false,
   response: 'json',
   // why: a Chorus host answers a handler's invalid outcome as 500 with the outcome in the body.

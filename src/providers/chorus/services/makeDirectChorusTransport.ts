@@ -17,7 +17,7 @@ const failureOf = (error: unknown, baseUrl: string, operation: string): ChorusFa
   if (offContractCodes.includes(error.code))
     return {
       ok: false,
-      failure: 'invalid-response',
+      failure: 'invalid_response',
       message: `Chorus's ${operation} answer is not the contract's outcome`,
     };
   const status = error.providerStatus ?? error.status;
@@ -31,17 +31,17 @@ const failureOf = (error: unknown, baseUrl: string, operation: string): ChorusFa
 export const makeDirectChorusTransport =
   (
     client: Pick<ApiClient, 'baseUrl' | 'send'>,
-    token: () => Promise<string | undefined>,
+    fetchToken: () => Promise<string | undefined>,
   ): ChorusTransport =>
   async (operation, call, timeoutMs) => {
-    const bearer = await token();
-    if (!bearer) return { ok: false, failure: 'no-token', message: 'no Chorus token' };
+    const token = await fetchToken();
+    if (!token) return { ok: false, failure: 'no_token', message: 'no Chorus token' };
     const signal = AbortSignal.timeout(timeoutMs);
     try {
       const outcome = await callChorusOperation(
         client,
         { operation, ...call },
-        { auth: bearerAuth(async () => bearer), signal, timeoutMs },
+        { auth: bearerAuth(async () => token), signal, timeoutMs },
       );
       // why: every Chorus operation shares one refusal list, so the outcome is this operation's own.
       return outcome as ChorusCallOutcome<typeof operation>;
