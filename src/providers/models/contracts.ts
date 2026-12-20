@@ -5,10 +5,12 @@ import {
 import { z } from 'zod';
 import { gitObjectIdSchema } from '../github/contracts';
 
+export const modelIdSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/);
+
 export const modelPreferenceSchema = z.strictObject({
   runtime: z.enum(['claude', 'codex', 'gemini']),
   authentication: z.enum(['subscription', 'api-key']),
-  model: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/),
+  model: modelIdSchema,
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   integrationIds: z.array(z.uuid()).min(1).max(20),
 });

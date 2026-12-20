@@ -68,6 +68,7 @@ export const providerSchema = z.enum([
   'anthropic',
   'openai',
   'geminiApi',
+  'litellm',
   'archive',
   'githubOrganization',
   'githubUser',
@@ -108,6 +109,7 @@ export const providerDefinitionSchema = z
     inbound: z.boolean().optional(),
     delivery: z.literal('installationSocket').optional(),
     subscription: z.boolean().optional(),
+    inferenceProtocols: z.array(inferenceProtocolSchema).min(1).optional(),
     integrationFamily: integrationFamilySchema.optional(),
     oauthScopes: z.array(z.string()).optional(),
     refreshTokenRotates: z.boolean().optional(),
@@ -116,6 +118,14 @@ export const providerDefinitionSchema = z
     (definition) =>
       !definition.authMethods.includes('integrationFamily') || definition.integrationFamily,
     { message: 'integrationFamily auth needs the provider to name its integrationFamily' },
+  )
+  .refine(
+    (definition) =>
+      Boolean(definition.inferenceProtocols) ===
+      definition.operations.some((operation) => operation.key === 'inference.create'),
+    {
+      message: 'a provider names its inferenceProtocols exactly when it declares inference.create',
+    },
   );
 export type Provider = z.infer<typeof providerSchema>;
 export type OAuthClient = { clientId: string; clientSecret: string };

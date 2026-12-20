@@ -13,6 +13,7 @@ const apiKeyHeaders: Partial<Record<Provider, { name: string; prefix?: string }>
   anthropic: { name: 'x-api-key' },
   geminiApi: { name: 'x-goog-api-key' },
   openai: { name: 'Authorization', prefix: 'Bearer ' },
+  litellm: { name: 'Authorization', prefix: 'Bearer ' },
 };
 
 export const credentialAuth = ({

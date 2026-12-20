@@ -5,6 +5,7 @@ export const anthropicProvider: ProviderDefinition = {
   name: 'Anthropic',
   documentationUrl: 'https://platform.claude.com/docs/en/api/messages',
   authMethods: ['apiKey', 'bearer'],
+  inferenceProtocols: ['messages'],
   operations: [
     {
       key: 'inference.create',

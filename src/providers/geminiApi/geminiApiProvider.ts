@@ -5,6 +5,7 @@ export const geminiApiProvider: ProviderDefinition = {
   name: 'Gemini API',
   documentationUrl: 'https://ai.google.dev/api/generate-content',
   authMethods: ['apiKey'],
+  inferenceProtocols: ['generateContent'],
   operations: [
     {
       key: 'inference.create',

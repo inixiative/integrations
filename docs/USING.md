@@ -62,8 +62,8 @@ await fetchGithubUser({ baseUrl: githubApiBaseUrl, auth: bearerAuth(token) }, {}
 await listSlackChannels({ baseUrl: slackApiBaseUrl, auth: bearerAuth(token) }); // { channels, truncated }
 ```
 
-- **Client:** `{ baseUrl, auth?, send? }`. `baseUrl` is the provider's `apiBaseUrl` (or its exported constant). `send` is any `fetch`-shaped function and defaults to `fetch`.
-- **Auth:** an `ApiAuth` changes the request so it carries the credential. Build one from a stored credential with `credentialAuth({ provider, method, token })`: `Bearer` for bearer, OAuth and client-credentials tokens, and for an API key the provider's own header (Discord `Bot`, Anthropic `x-api-key`, Gemini `x-goog-api-key`, the raw `Authorization` otherwise). `token` is `() => Promise<string>`, so you decide where the secret lives and how long it is cached. A GitHub App calls with `githubAppAuth(app)`, which signs a fresh App JWT.
+- **Client:** `{ baseUrl, auth?, send? }`. `baseUrl` is the provider's `apiBaseUrl` (or its exported constant), or the integration's configured `url` for a provider with none (Archive, LiteLLM). `send` is any `fetch`-shaped function and defaults to `fetch`.
+- **Auth:** an `ApiAuth` changes the request so it carries the credential. Build one from a stored credential with `credentialAuth({ provider, method, token })`: `Bearer` for bearer, OAuth and client-credentials tokens, and for an API key the provider's own header (Discord `Bot`, Anthropic `x-api-key`, Gemini `x-goog-api-key`, OpenAI and LiteLLM `Bearer`, the raw `Authorization` otherwise). `token` is `() => Promise<string>`, so you decide where the secret lives and how long it is cached. A GitHub App calls with `githubAppAuth(app)`, which signs a fresh App JWT.
 - **Options:** `auth` (replaces the client's for one call), `logger`, `retry`, `signal`, `timeoutMs`.
 
 Services (`providers/<provider>/services/`) compose operations: `listSlackChannels`, `listLinearWebhooks`, `listGithubNotifications`, `listInstallationRepositories`, `listUserRepositories`, `fetchGithubUserInstallation` walk a list one page operation at a time. They take the same client and options.

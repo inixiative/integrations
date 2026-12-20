@@ -14,6 +14,10 @@ A catalog entry is `{ key, name, resourceKind, requiredScopes }`. For an operati
 
 For our own apps (Archive, Foundry, Chorus), operation names and kinds come from `@inixiative/signet/contracts`.
 
+A provider that runs model inference declares `inference.create` and names the inference protocols it serves in `inferenceProtocols` (`messages`, `responses`, `generateContent`); the definition schema refuses one without the other, and `providerServesInferenceProtocol` reads it. Its model resources are identified by `modelIdSchema` (`resources/resourceExternalIdSchemas.ts`), the same id a model preference names.
+
+A provider reached at a base URL its owner supplies (Archive, LiteLLM) takes `{ url: integrationBaseUrlSchema }` as its configuration in `resources/integrationConfigurationSchemas.ts`. The schema parses to the URL as the parser writes it, ending in one slash, with no credentials, query or fragment, so a path joins to it with `new URL('v1/messages', url)` and keeps the base URL's own path. A consumer stores the parsed value, not what was typed. Whether that URL may be called is the consumer's check.
+
 ## 2. Give each model a folder
 
 `src/providers/<provider>/models/<model>/` holds one resource kind: its model object (events, schemas) and its operations. When several definitions share a kind (GitHub's organization and user providers both act on repositories), describe the model once as a `ProviderModel`:
@@ -118,6 +122,7 @@ One test file per concern under `tests/`, driving the real functions with a `sen
 - [ ] One operation per request, catalog ones with `meta` in `<provider>Operations`; `apiBaseUrl` on the definition
 - [ ] If it lists anything, one pagination config, one page operation and a service that walks it
 - [ ] No hand-built `Authorization` header; `credentialAuth` covers the provider's credential methods
+- [ ] If it runs inference: `inference.create`, `inferenceProtocols`, and `modelIdSchema` for its model resources
 - [ ] One export per file, no comments, no product names
 - [ ] Tests stub `send`; `bun run check:all` passes
 - [ ] The PR says what changed in the serialized catalog

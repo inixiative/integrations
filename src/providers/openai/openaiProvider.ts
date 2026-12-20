@@ -5,6 +5,7 @@ export const openaiProvider: ProviderDefinition = {
   name: 'OpenAI',
   documentationUrl: 'https://developers.openai.com/api/reference/resources/responses',
   authMethods: ['apiKey', 'bearer'],
+  inferenceProtocols: ['responses'],
   operations: [
     {
       key: 'inference.create',

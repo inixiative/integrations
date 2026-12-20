@@ -27,6 +27,7 @@ export const providerOperations: Record<Provider, ProviderOperationSet> = {
   anthropic: {},
   openai: {},
   geminiApi: {},
+  litellm: {},
   archive: {},
   foundry: {},
   oracle: {},

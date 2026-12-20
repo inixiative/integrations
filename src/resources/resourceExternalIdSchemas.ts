@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { threadIdSchema } from '../providers/foundry/contracts';
 import { githubRepositoryIdSchema } from '../providers/github/models/repository/githubRepositoryIdSchema';
+import { modelIdSchema } from '../providers/models/contracts';
 import { perProvider } from './perProvider';
 
 export const resourceExternalIdSchemas = perProvider(
@@ -14,5 +15,9 @@ export const resourceExternalIdSchemas = perProvider(
     githubOrganization: githubRepositoryIdSchema,
     githubUser: githubRepositoryIdSchema,
     foundry: threadIdSchema,
+    anthropic: modelIdSchema,
+    openai: modelIdSchema,
+    geminiApi: modelIdSchema,
+    litellm: modelIdSchema,
   },
 );

@@ -3,6 +3,7 @@ import type { ApiSend } from '@inixiative/api-client';
 import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMethods';
 import { findProvider } from '../src/catalog/findProvider';
 import { isUncalledLeaf } from '../src/catalog/isUncalledLeaf';
+import { providerServesInferenceProtocol } from '../src/catalog/providerServesInferenceProtocol';
 import { providers } from '../src/catalog/providers';
 import {
   type CredentialMethod,
@@ -15,6 +16,8 @@ import { credentialAuth } from '../src/credentials/credentialAuth';
 import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
 import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 import { providerOperations } from '../src/operations/providerOperations';
+import { modelIdSchema, modelPreferenceSchema } from '../src/providers/models/contracts';
+import { resourceExternalIdSchemas } from '../src/resources/resourceExternalIdSchemas';
 
 const isGithub = (key: string) => key === 'githubOrganization' || key === 'githubUser';
 
@@ -132,6 +135,29 @@ describe('the catalog is generated from the operations', () => {
       if (Object.keys(providerOperations[definition.key]).length > 0)
         expect(definition.apiBaseUrl).toStartWith('https://');
     }
+  });
+  it('a provider names its inference protocols exactly when it declares inference.create', () => {
+    const inferenceProvider = providers.find((definition) => definition.inferenceProtocols);
+    if (!inferenceProvider) throw new Error('the catalog has no inference provider');
+    const { inferenceProtocols: _, ...withoutProtocols } = inferenceProvider;
+    expect(providerDefinitionSchema.safeParse(withoutProtocols).success).toBe(false);
+    for (const refused of [
+      { ...inferenceProvider, operations: [] },
+      { ...inferenceProvider, inferenceProtocols: [] },
+    ])
+      expect(providerDefinitionSchema.safeParse(refused).success).toBe(false);
+    for (const inferenceProtocol of inferenceProvider.inferenceProtocols ?? [])
+      expect(providerServesInferenceProtocol(inferenceProvider.key, inferenceProtocol)).toBe(true);
+    expect(providerServesInferenceProtocol('slack', 'messages')).toBe(false);
+    expect(providerServesInferenceProtocol(null, 'messages')).toBe(false);
+  });
+  it('identifies the model resources of every inference provider by the model id a preference names', () => {
+    for (const { key, inferenceProtocols } of providers)
+      expect(resourceExternalIdSchemas[key] === modelIdSchema).toBe(Boolean(inferenceProtocols));
+    expect(modelPreferenceSchema.shape.model).toBe(modelIdSchema);
+    expect(modelIdSchema.safeParse('team-haiku.v1_2').success).toBe(true);
+    for (const refused of ['', '-leading', 'bedrock/claude', 'ft:gpt-5:team', 'a'.repeat(121)])
+      expect(modelIdSchema.safeParse(refused).success, refused).toBe(false);
   });
   it('refuses every catalog leaf that is not called through this package', () => {
     for (const definition of providers)
@@ -310,6 +336,7 @@ describe('integration transports', () => {
       ['anthropic', 'x-api-key', 'key'],
       ['geminiApi', 'x-goog-api-key', 'key'],
       ['openai', 'authorization', 'Bearer key'],
+      ['litellm', 'authorization', 'Bearer key'],
     ] as const) {
       const auth = credentialAuth({ provider, method: 'apiKey', token: async () => 'key' });
       expect(new Headers((await auth({ path: '' })).headers).get(header)).toBe(value);

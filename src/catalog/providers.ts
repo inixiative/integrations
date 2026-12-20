@@ -15,6 +15,7 @@ import { githubUserProvider } from '../providers/github/githubUserProvider';
 import { gmailProvider } from '../providers/gmail/gmailProvider';
 import { jiraProvider } from '../providers/jira/jiraProvider';
 import { linearProvider } from '../providers/linear/linearProvider';
+import { litellmProvider } from '../providers/litellm/litellmProvider';
 import { museProvider } from '../providers/muse/museProvider';
 import { notionProvider } from '../providers/notion/notionProvider';
 import { openaiProvider } from '../providers/openai/openaiProvider';
@@ -37,6 +38,7 @@ export const providers: ProviderDefinition[] = [
   anthropicProvider,
   openaiProvider,
   geminiApiProvider,
+  litellmProvider,
   archiveProvider,
   foundryProvider,
   oracleProvider,
