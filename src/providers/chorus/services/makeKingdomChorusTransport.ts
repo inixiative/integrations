@@ -1,14 +1,19 @@
-import { type ParsedSignetDescription, SignetHttpError } from '@inixiative/signet';
+import {
+  type ParsedSignetDescription,
+  type SignetClient,
+  SignetHttpError,
+} from '@inixiative/signet';
 import { ZodError } from 'zod';
-import type { ChorusCallOutcome } from './chorusCallOutcome';
-import type { ChorusTransport } from './chorusTransport';
+import type { ChorusCallOutcome } from '../chorusCallOutcome';
+import type { ChorusTransport } from '../chorusTransport';
 import {
   type ChorusOperation,
   chorusRefusalSchema,
   chorusRelayedOperations,
   chorusResourceKind,
-} from './contracts';
-import type { SignetAccessHandle } from './signetAccessHandle';
+} from '../contracts';
+
+type SignetAccessHandle = Pick<SignetClient, 'signetId' | 'describe' | 'execute'>;
 
 type ChorusGrant = {
   readonly handle: SignetAccessHandle;
@@ -142,15 +147,19 @@ export const makeKingdomChorusTransport = ({
     fresh: boolean,
     triedSignetId?: string,
   ): Promise<{ grant: ChorusGrant } | { outcome: ChorusCallOutcome<O> }> => {
-    const held = await signets().catch((error: unknown) => error as Error);
-    if (held instanceof Error)
+    const loaded = await signets().then(
+      (handles) => ({ handles }),
+      (error: unknown) => ({ error }),
+    );
+    if ('error' in loaded)
       return {
         outcome: {
           ok: false,
           failure: 'unreachable',
-          message: `Could not load Kingdom Signets for ${endpoint}: ${held.message.slice(0, 300)}`,
+          message: `Could not load Kingdom Signets for ${endpoint}: ${String((loaded.error as Error)?.message ?? loaded.error).slice(0, 300)}`,
         },
       };
+    const held = loaded.handles;
     if (!held.length)
       return {
         outcome: {

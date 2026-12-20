@@ -6,10 +6,11 @@ import { join } from 'node:path';
 import { type ParsedSignetDescription, SignetClient, SignetHttpError } from '@inixiative/signet';
 import { verifySignetProof } from '@inixiative/signet/proof';
 import { type ChorusOperation, chorusResourceKind } from '../src/contracts';
-import { createChorusRemote } from '../src/providers/chorus/createChorusRemote';
-import { makeDirectChorusTransport } from '../src/providers/chorus/makeDirectChorusTransport';
-import { makeKingdomChorusTransport } from '../src/providers/chorus/makeKingdomChorusTransport';
-import type { SignetAccessHandle } from '../src/providers/chorus/signetAccessHandle';
+import { createChorusRemote } from '../src/providers/chorus/services/createChorusRemote';
+import { makeDirectChorusTransport } from '../src/providers/chorus/services/makeDirectChorusTransport';
+import { makeKingdomChorusTransport } from '../src/providers/chorus/services/makeKingdomChorusTransport';
+
+type SignetAccessHandle = Pick<SignetClient, 'signetId' | 'describe' | 'execute'>;
 
 const baseUrl = 'https://chorus.test/';
 const spoke = {
@@ -404,6 +405,11 @@ describe('makeKingdomChorusTransport', () => {
         throw Error('keychain locked');
       }),
     ).toMatchObject({ ok: false, failure: 'unreachable' });
+    expect(await call(() => Promise.reject('keychain locked'))).toEqual({
+      ok: false,
+      failure: 'unreachable',
+      message: 'Could not load Kingdom Signets for kingdom:test: keychain locked',
+    });
   });
 
   test('over HTTP with a real SignetClient and its DPoP proofs', async () => {

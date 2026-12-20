@@ -111,9 +111,9 @@ Gmail's operations: `messages.list` on a `label` (the newest message ids in it, 
 A project's Chorus is one client, `ChorusRemote`, over a transport you choose. Why one client: Foundry and Oracle both call `chorus.*` operations, and each used to carry its own copy of the outcome types.
 
 ```ts
-import { createChorusRemote } from '@inixiative/integrations/providers/chorus/createChorusRemote';
-import { makeDirectChorusTransport } from '@inixiative/integrations/providers/chorus/makeDirectChorusTransport';
-import { makeKingdomChorusTransport } from '@inixiative/integrations/providers/chorus/makeKingdomChorusTransport';
+import { createChorusRemote } from '@inixiative/integrations/providers/chorus/services/createChorusRemote';
+import { makeDirectChorusTransport } from '@inixiative/integrations/providers/chorus/services/makeDirectChorusTransport';
+import { makeKingdomChorusTransport } from '@inixiative/integrations/providers/chorus/services/makeKingdomChorusTransport';
 
 const direct = makeDirectChorusTransport({ baseUrl: chorusUrl }, readChorusToken);
 const { transport, invalidate } = makeKingdomChorusTransport({ endpoint, signets });

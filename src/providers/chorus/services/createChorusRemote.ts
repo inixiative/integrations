@@ -1,7 +1,7 @@
-import { relayedOperations } from '../relayedContracts';
-import type { ChorusRemote } from './chorusRemote';
-import type { ChorusTransport } from './chorusTransport';
-import { chorusOperationTimeoutMs } from './contracts';
+import { relayedOperations } from '../../relayedContracts';
+import type { ChorusRemote } from '../chorusRemote';
+import type { ChorusTransport } from '../chorusTransport';
+import { chorusOperationTimeoutMs } from '../contracts';
 
 const answerSlackMs = 5_000;
 

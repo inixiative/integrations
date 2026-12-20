@@ -1,9 +1,9 @@
 import { type ApiClient, ApiError } from '@inixiative/api-client';
 import { bearerAuth } from '@inixiative/api-client/operation';
-import { callChorusOperation } from './callChorusOperation';
-import type { ChorusCallOutcome } from './chorusCallOutcome';
-import type { ChorusFailure } from './chorusFailure';
-import type { ChorusTransport } from './chorusTransport';
+import { callChorusOperation } from '../callChorusOperation';
+import type { ChorusCallOutcome } from '../chorusCallOutcome';
+import type { ChorusFailure } from '../chorusFailure';
+import type { ChorusTransport } from '../chorusTransport';
 
 const offContractCodes = [
   'provider_invalid_response',
@@ -11,14 +11,14 @@ const offContractCodes = [
   'provider_response_too_large',
 ];
 
-const failureOf = (error: unknown, baseUrl: string): ChorusFailure => {
+const failureOf = (error: unknown, baseUrl: string, operation: string): ChorusFailure => {
   if (!(error instanceof ApiError) || error.code === 'provider_unreachable')
     return { ok: false, failure: 'unreachable', message: `Chorus at ${baseUrl} unreachable` };
   if (offContractCodes.includes(error.code))
     return {
       ok: false,
       failure: 'invalid-response',
-      message: "Chorus's answer is not the contract's outcome",
+      message: `Chorus's ${operation} answer is not the contract's outcome`,
     };
   const status = error.providerStatus ?? error.status;
   return {
@@ -52,6 +52,6 @@ export const makeDirectChorusTransport =
           failure: 'timeout',
           message: `Chorus did not answer within ${timeoutMs}ms`,
         };
-      return failureOf(error, client.baseUrl);
+      return failureOf(error, client.baseUrl, operation);
     }
   };

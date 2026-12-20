@@ -14,7 +14,7 @@ export const callChorusOperation = makeApiOperation({
   readableStatuses: [400, 500],
   input: z.strictObject({
     operation: chorusOperationSchema,
-    projectId: z.string().min(1),
+    projectId: z.string(),
     input: z.unknown(),
   }),
   readError: (body) => {

@@ -1,8 +1,8 @@
-import type { RelayedOperationResultOf } from '../relayedContracts';
+import type { RelayedOperationOutcomeOf } from '../relayedContracts';
 import type { ChorusFailure } from './chorusFailure';
-import type { ChorusOperation, ChorusRefusal } from './contracts';
+import type { ChorusOperation } from './contracts';
 
 export type ChorusCallOutcome<O extends ChorusOperation> =
-  | { readonly ok: true; readonly result: RelayedOperationResultOf<O> }
-  | { readonly ok: false; readonly refusal: ChorusRefusal; readonly message?: string }
+  | Extract<RelayedOperationOutcomeOf<O>, { ok: true }>
+  | Extract<RelayedOperationOutcomeOf<ChorusOperation>, { ok: false }>
   | ChorusFailure;
