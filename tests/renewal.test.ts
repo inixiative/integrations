@@ -142,6 +142,12 @@ describe('OAuth refresh transports', () => {
     ).rejects.toThrow('renewal_answer_unreadable');
     await expect(
       refreshProviderCredential(
+        { send: async () => Response.json({ access_token: 'new', expires_in: 3600 }) },
+        { integrationFamily: 'github', secret },
+      ),
+    ).rejects.toThrow('renewal_answer_unreadable');
+    await expect(
+      refreshProviderCredential(
         { send: async () => Response.json({ access_token: 'new', expires_in: -1 }) },
         { integrationFamily: 'google', secret },
       ),

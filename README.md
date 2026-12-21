@@ -203,7 +203,7 @@ GitHub write operations (`refs.create`, `commits.create`, `pulls.create`) follow
 
 ## Credentials and token renewal
 
-Every provider expects a different API-key header (`x-api-key` for Anthropic, `x-goog-api-key` for Gemini API, `Authorization: Bot <token>` for Discord, `Authorization: Bearer <token>` for OpenAI and LiteLLM, raw `Authorization` for Linear) and follows different OAuth refresh rules (Google omits `refresh_token` on refresh because its token does not rotate; Slack, Linear, Atlassian, Notion, and Codex reject responses missing a new `refresh_token`, while the `github` family marks `refreshTokenRotates: true` in its catalog metadata).
+Every provider expects a different API-key header (`x-api-key` for Anthropic, `x-goog-api-key` for Gemini API, `Authorization: Bot <token>` for Discord, `Authorization: Bearer <token>` for OpenAI and LiteLLM, raw `Authorization` for Linear) and follows different OAuth refresh rules (Google omits `refresh_token` on refresh because its token does not rotate; Slack, GitHub, Linear, Atlassian, Notion, and Codex reject responses missing a new `refresh_token`).
 
 `credentialAuth` builds the exact `ApiAuth` header strategy for any accepted `(provider, method)` pair and rejects tokens containing CR/LF characters or unaccepted methods with `unsupported_authentication`. `validateCredentialSecret` validates stored secrets before persistence, and `refreshProviderCredential` handles both OAuth refreshes and GitHub App `clientCredentials` minting under one renewal owner (`{ integrationFamily }` for family consent, `{ provider }` for direct integration auth):
 

@@ -139,16 +139,9 @@ const refreshedSecret = (
   });
   if (!refreshed.success) throw new ApiError('renewal_answer_unreadable', 409);
   if (
-    [
-      'slack',
-      'linear',
-      'atlassian',
-      'jira',
-      'confluence',
-      'notion',
-      'codex',
-      'githubUser',
-    ].includes(provider) &&
+    ['slack', 'linear', 'atlassian', 'jira', 'confluence', 'notion', 'codex', 'github'].includes(
+      provider,
+    ) &&
     !data.refresh_token
   )
     throw new ApiError('renewal_answer_unreadable', 409);
