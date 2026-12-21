@@ -10,9 +10,9 @@ Start from the provider's own API documentation, and write down its models first
 
 If the provider shares one consent with others from the same vendor, name its family (`integrationFamily: 'atlassian'`) and list `integrationFamily` in its `authMethods` when it can authenticate through that family. A new family goes in `integrationFamilySchema` and `catalog/integrationFamilies.ts`, as `src/integrationFamilies/<family>IntegrationFamily.ts` with the family's own `authMethods` and OAuth endpoints. A family is never a provider.
 
-A catalog entry is `{ key, name, resourceKind, requiredScopes }`. For an operation this package calls, it is generated: the definition lists `...catalogOperations(<provider>Operations)`. Events (keys starting `events.`) and leaves reached elsewhere (our own apps' operations, inference, subscriptions) stay declared, with `declaredOperations(names, resourceKind, requiredScopes)` for several on one kind.
+A catalog entry is `{ key, name, resourceKind, requiredScopes }`. For an operation this package calls, it is generated: the definition lists `...catalogOperations(<provider>Operations)`. Events (keys starting `events.`) and leaves reached elsewhere (first-party apps' operations, inference, subscriptions) stay declared, with `declaredOperations(names, resourceKind, requiredScopes)` for several on one kind.
 
-For our own apps (Archive, Foundry, Chorus), operation names and kinds come from `@inixiative/signet/contracts`.
+For first-party apps (such as Archive and Foundry), operation names and resource kinds live in `providers/<provider>/contracts.ts` beside the provider; reference them rather than restating them.
 
 A provider that runs model inference declares `inference.create` and names the inference protocols it serves in `inferenceProtocols` (`messages`, `responses`, `generateContent`); the definition schema refuses one without the other, and `providerServesInferenceProtocol` reads it. Its model resources are identified by `modelIdSchema` (`resources/resourceExternalIdSchemas.ts`), the same id a model preference names.
 
@@ -48,25 +48,31 @@ export const fetchSlackChannelMessages = makeApiOperation({
     resourceKind: slackChannel.kind,
     requiredScopes: ['channels:history or groups:history'],
   },
-  input: providerOperationInputSchema(['slack'], slackChannel.kind),
-  toRequest: ({ resource, limit }) => ({
+  input: providerOperationInputSchema(
+    ['slack'],
+    slackChannel.kind,
+    z.strictObject({ cursor: cursorSchema.optional() }),
+  ),
+  toRequest: ({ resource, limit, input }) => ({
     path: 'conversations.history',
-    query: { channel: resource.externalId, limit: Math.min(limit, 15) },
+    headers: acceptJsonHeaders,
+    query: {
+      channel: resource.externalId,
+      limit: Math.min(limit, SLACK_MESSAGE_LIMIT),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    },
   }),
-  parse: ({ body }) => {
-    const data = readSlackBody(body);
-    return { messages: z.array(z.unknown()).parse(data.messages), hasMore: data.has_more === true };
-  },
+  parse: ({ body }) => readSlackMessages(body),
 });
 ```
 
-- **`key`** is the catalog key; for our own apps it comes from `@inixiative/signet/contracts` (`githubOperationSchema.enum['commits.read']`).
+- **`key`** is the catalog key; when a provider declares wire contracts in `providers/<provider>/contracts.ts`, import the key from there (`githubOperationSchema.enum['commits.read']`).
 - **`meta`** is the catalog entry's `name`, `resourceKind` and `requiredScopes`. Only a catalog operation has `meta`; an operation for auth, webhooks or a page of a list leaves it out and stays out of `<provider>Operations`.
 - **`input`** for a catalog operation is `providerOperationInputSchema([provider, ...], kind, inputSchema?)` (every provider the operation serves; they must read the resource alike): the stored resource, the configuration and the limit, each checked by the provider's schemas, and the operation's own input. Build the path from those (`params` fill `:name` segments, encoded), never from a raw id.
 - **`toRequest`** names a path relative to the provider's `apiBaseUrl` and the headers the provider requires besides auth (`acceptJsonHeaders`, GitHub's `githubRequestHeaders`). A query value may be a list, sent as the key repeated (Gmail's `metadataHeaders`). An operation whose answer has a known size sets `responseLimitBytes` (token endpoints: 128 KiB); the default is 1 MiB. Never set `Authorization`: the client's `auth` does.
 - **`parse`** sees `{ status, headers, body }` and the parsed input. Return only the fields the package promises; a provider's own error shape inside a 200 (Slack's `ok: false`) is thrown here as an `ApiError`. A status the operation reads itself (GitHub's 404 as "none") goes in `readableStatuses`.
 - **A batch** is `makeApiBatchOperation`: merged over a query or body key, or `multipart` (Gmail's `messages.readBatch`). Each item is one resource's input, and the answer is `{ item, status, data? }` per item.
-- A GraphQL provider declares `response: 'graphql'` and its own `errorCode` (`linearGraphqlErrorCode`).
+- A GraphQL provider declares `response: 'graphql'` and its `errorCode` (the shared `graphqlErrorCode`).
 
 List the catalog operations in `<provider>Operations.ts` with `defineApiOperations`, and set `apiBaseUrl` on the definition from `<provider>ApiBaseUrl.ts`.
 
