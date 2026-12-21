@@ -59,12 +59,12 @@ export const fetchGithubTree = makeApiOperation({
   ),
   toRequest: ({ resource, input }) =>
     githubObjectRequest('trees', resource.metadata.fullName, input.objectId),
-  parse: ({ body }, { input, limit }) => {
+  parse: ({ body }, { input }) => {
     const tree = z
       .object({
         sha: gitObjectIdSchema,
         truncated: z.literal(false),
-        tree: z.array(entrySchema).max(limit),
+        tree: z.array(entrySchema),
       })
       .parse(readGithubObjectIdentity(body, input.objectId));
     if (new Set(tree.tree.map((entry) => entry.path)).size !== tree.tree.length)

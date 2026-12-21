@@ -128,10 +128,16 @@ describe('GitHub scoped immutable reads', () => {
       ),
     ).toEqual(tree);
   });
-  it('rejects truncated, oversized, duplicate, traversing trees and entries whose mode contradicts its type', async () => {
+  it('reads a directory whole, however many entries it holds', async () => {
+    const wide = {
+      ...tree,
+      tree: Array.from({ length: 300 }, (_, i) => ({ ...entry, path: `file${i}.ts` })),
+    };
+    expect(await read(wide, 'trees.read')).toEqual(wide);
+  });
+  it('rejects truncated, duplicate, traversing trees and entries whose mode contradicts its type', async () => {
     for (const value of [
       { ...tree, truncated: true },
-      { ...tree, tree: Array(21).fill(entry) },
       { ...tree, tree: [entry, entry] },
       { ...tree, sha: 'c'.repeat(40) },
       ...['..', '.', '../secret', 'path/file', 'path\\file', String.fromCharCode(0)].map(
