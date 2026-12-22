@@ -205,7 +205,7 @@ Consumer-handled failures throw `ApiError` from `@inixiative/api-client` with on
 | Category | Codes |
 | --- | --- |
 | Request and auth validation | `unsupported_operation`, `invalid_request`, `unsupported_authentication` |
-| Upstream provider responses | `provider_authentication_expired`, `provider_access_denied`, `provider_not_found`, `provider_rate_limited`, `provider_failed`, `provider_empty_response`, `provider_invalid_response`, `provider_response_too_large`, `provider_unreachable` |
+| Upstream provider responses | `provider_authentication_expired`, `provider_access_denied`, `provider_not_found`, `provider_rate_limited`, `provider_failed`, `provider_empty_response`, `provider_invalid_response`, `provider_response_too_large`, `provider_unreachable`, `provider_timeout` |
 | OAuth exchange and renewal | `code_exchange_failed`, `id_token_invalid`, `renewal_rejected`, `renewal_temporarily_unavailable`, `renewal_outcome_unknown`, `renewal_answer_unreadable`, `renewal_unsupported` |
 | Service limits | `too_many_repositories` |
 

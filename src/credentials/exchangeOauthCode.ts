@@ -15,8 +15,9 @@ const tokenResponseSchema = z.object({
 });
 
 const exchangeError = (error: unknown) =>
-  error instanceof ApiError && error.code === 'provider_unreachable'
-    ? new ApiError('provider_unreachable', 502)
+  error instanceof ApiError &&
+  (error.code === 'provider_unreachable' || error.code === 'provider_timeout')
+    ? new ApiError(error.code, 502)
     : new ApiError('code_exchange_failed', 502);
 
 export const exchangeOauthCode = async (

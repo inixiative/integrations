@@ -8,6 +8,7 @@ export const consentReasonSchema = z.enum([
   'github_app_unavailable',
   'family_unavailable',
   'provider_unreachable',
+  'provider_timeout',
   'code_exchange_failed',
   'id_token_invalid',
   'account_mismatch',

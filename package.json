@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/integrations",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "description": "Typed provider catalog of single-request API operations, integration families, resource schemas, webhook verifiers, event normalizers, and credential renewal.",
   "type": "module",
   "main": "src/index.ts",
@@ -35,7 +35,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@inixiative/api-client": "^0.2.8",
+    "@inixiative/api-client": "^0.3.0",
     "@inixiative/signet": "^0.38.0",
     "jose": "^6.2.3"
   },

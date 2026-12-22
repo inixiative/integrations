@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { integrationFamilyDefinition } from '../src/catalog/integrationFamilyDefinition';
+import { consentReasonSchema } from '../src/credentials/consentReasonSchema';
+import { exchangeOauthCode } from '../src/credentials/exchangeOauthCode';
 import { refreshProviderCredential } from '../src/credentials/refreshProviderCredential';
 import type { RenewalOwner } from '../src/credentials/renewalOwner';
 import { validateCredentialSecret } from '../src/credentials/validateCredentialSecret';
@@ -213,6 +215,32 @@ describe('OAuth refresh transports', () => {
         { integrationFamily: 'google', secret },
       ),
     ).rejects.toThrow('renewal_outcome_unknown');
+    await expect(
+      refreshProviderCredential(
+        {
+          send: async (request) =>
+            new Promise((_, reject) =>
+              request.signal.addEventListener('abort', () => reject(request.signal.reason)),
+            ),
+        },
+        { integrationFamily: 'google', secret },
+        { timeoutMs: 25 },
+      ),
+    ).rejects.toThrow('renewal_outcome_unknown');
+    await expect(
+      exchangeOauthCode(
+        {
+          app: { clientId: 'app-client', clientSecret: 'app-secret' },
+          send: async (request) =>
+            new Promise((_, reject) =>
+              request.signal.addEventListener('abort', () => reject(request.signal.reason)),
+            ),
+        },
+        { integrationFamily: 'google', code: 'oauth-code' },
+        { timeoutMs: 25 },
+      ),
+    ).rejects.toMatchObject({ code: 'provider_timeout', status: 502 });
+    expect(consentReasonSchema.safeParse('provider_timeout').success).toBe(true);
     await expect(
       refreshProviderCredential(
         { send: async () => new Response('x'.repeat(128 * 1024 + 1)) },

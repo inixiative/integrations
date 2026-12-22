@@ -11,7 +11,18 @@ const offContractCodes = [
   'provider_response_too_large',
 ];
 
-const failureOf = (error: unknown, baseUrl: string, operation: string): ChorusFailure => {
+const failureOf = (
+  error: unknown,
+  baseUrl: string,
+  operation: string,
+  timeoutMs: number,
+): ChorusFailure => {
+  if (error instanceof ApiError && error.code === 'provider_timeout')
+    return {
+      ok: false,
+      failure: 'timeout',
+      message: `Chorus did not answer within ${timeoutMs}ms`,
+    };
   if (!(error instanceof ApiError) || error.code === 'provider_unreachable')
     return { ok: false, failure: 'unreachable', message: `Chorus at ${baseUrl} unreachable` };
   if (offContractCodes.includes(error.code))
@@ -36,22 +47,15 @@ export const makeDirectChorusTransport =
   async (operation, call, timeoutMs) => {
     const token = await fetchToken();
     if (!token) return { ok: false, failure: 'no_token', message: 'no Chorus token' };
-    const signal = AbortSignal.timeout(timeoutMs);
     try {
       const outcome = await callChorusOperation(
         client,
         { operation, ...call },
-        { auth: bearerAuth(async () => token), signal, timeoutMs },
+        { auth: bearerAuth(async () => token), timeoutMs },
       );
       // why: every Chorus operation shares one refusal list, so the outcome is this operation's own.
       return outcome as ChorusCallOutcome<typeof operation>;
     } catch (error) {
-      if (signal.aborted)
-        return {
-          ok: false,
-          failure: 'timeout',
-          message: `Chorus did not answer within ${timeoutMs}ms`,
-        };
-      return failureOf(error, client.baseUrl, operation);
+      return failureOf(error, client.baseUrl, operation, timeoutMs);
     }
   };
