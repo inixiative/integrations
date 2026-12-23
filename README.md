@@ -97,7 +97,7 @@ Consider an engineering team reading messages from its stored Slack channel (`C0
 ```ts
 import { ApiError, type ApiSend } from '@inixiative/api-client';
 import { credentialAuth } from '@inixiative/integrations/credentials/credentialAuth';
-import { providerOperationOrThrow } from '@inixiative/integrations/operations/providerOperationOrThrow';
+import { providerOperation } from '@inixiative/integrations/operations/providerOperation';
 import { slackApiBaseUrl } from '@inixiative/integrations/providers/slack/slackApiBaseUrl';
 
 const send: ApiSend = async () =>
@@ -125,7 +125,7 @@ const client = {
   send,
 };
 
-const readMessages = providerOperationOrThrow('slack', 'messages.read');
+const readMessages = providerOperation('slack', 'messages.read');
 const page = await readMessages(client, {
   resource: { kind: 'channel', externalId: 'C04PAYMENTS', metadata: {} },
   configuration: {},
@@ -321,7 +321,7 @@ For one authorized `commits.create` call against `acme/payments`, four packages 
 
 1. Your server, using [`@inixiative/signet`](https://github.com/inixiative/signet), verifies the caller's per-request proof of key possession (DPoP, RFC 9449) and checks that the caller's grant includes `commits.create` against `operationLeaves('githubOrganization', 'repository')`.
 2. When the grant is written, `@inixiative/integrations` (`validateRepositoryGrantLens`) refuses any [`@inixiative/json-rules`](https://github.com/inixiative/json-rules) lens that references fields other than `branch` and `path`; at call time, your server builds rows with `repositoryCallRowDefinitions['commits.create'].rows(input)` and evaluates the lens before dispatch.
-3. `@inixiative/integrations` (`providerOperationOrThrow('githubOrganization', 'commits.create')`) validates the stored repository envelope, rejects unsafe Git paths (`.github/workflows`, `CODEOWNERS`, `.git`), and sends one GraphQL `createCommitOnBranch` request through [`@inixiative/api-client`](https://www.npmjs.com/package/@inixiative/api-client) using the client's `auth` built by `credentialAuth`.
+3. `@inixiative/integrations` (`providerOperation('githubOrganization', 'commits.create')`) validates the stored repository envelope, rejects unsafe Git paths (`.github/workflows`, `CODEOWNERS`, `.git`), and sends one GraphQL `createCommitOnBranch` request through [`@inixiative/api-client`](https://www.npmjs.com/package/@inixiative/api-client) using the client's `auth` built by `credentialAuth`.
 4. `@inixiative/api-client` enforces the HTTPS base URL, `redirect: 'error'`, response size cap, and error-code mapping so the caller receives `{ sha, treeSha, url }` or a typed `ApiError`.
 
 ## Footprint

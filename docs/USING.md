@@ -83,14 +83,14 @@ A recording fetch such as `@inixiative/vcr`'s `createVcrFetch` fits `send` as it
 
 ## Run a catalog operation
 
-`providerOperations` holds every catalog operation, keyed by provider and then by operation key; a provider this package does not call has `{}`. `providerOperationOrThrow(provider, key)` returns one, or throws `ApiError('unsupported_operation', 400)`. Its input is the stored, authorized resource, never ids from the caller:
+`providerOperations` holds every catalog operation, keyed by provider and then by operation key; a provider this package does not call has `{}`. `providerOperation(provider, key)` returns one, or throws `ApiError('unsupported_operation', 400)`. Its input is the stored, authorized resource, never ids from the caller:
 
 ```ts
 import { acceptedCredentialMethods } from '@inixiative/integrations/catalog/acceptedCredentialMethods';
 import { isUncalledLeaf } from '@inixiative/integrations/catalog/isUncalledLeaf';
-import { providerOperationOrThrow } from '@inixiative/integrations/operations/providerOperationOrThrow';
+import { providerOperation } from '@inixiative/integrations/operations/providerOperation';
 
-const operation = providerOperationOrThrow('slack', 'messages.read');
+const operation = providerOperation('slack', 'messages.read');
 await operation(
   { baseUrl: slackApiBaseUrl, auth: credentialAuth({ provider: 'slack', method, token }), send },
   {

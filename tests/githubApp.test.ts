@@ -97,11 +97,11 @@ describe('Kingdom GitHub App', () => {
 
   it('down-scopes git.fetchToken.create through providerOperations, requires subjectId, and rejects widened responses', async () => {
     const { providerAppAuth } = await import('../src/credentials/providerAppAuth');
-    const { providerOperationOrThrow } = await import('../src/operations/providerOperationOrThrow');
+    const { providerOperation } = await import('../src/operations/providerOperation');
     const { githubApiBaseUrl } = await import('../src/providers/github/githubApiBaseUrl');
-    const fetchToken = providerOperationOrThrow('githubOrganization', 'git.fetchToken.create');
+    const fetchToken = providerOperation('githubOrganization', 'git.fetchToken.create');
     expect(fetchToken.definition.meta?.executionAuth).toBe('app');
-    expect(() => providerOperationOrThrow('githubUser', 'git.fetchToken.create')).toThrow(
+    expect(() => providerOperation('githubUser', 'git.fetchToken.create')).toThrow(
       'unsupported_operation',
     );
     const expiresAt = inAnHour();

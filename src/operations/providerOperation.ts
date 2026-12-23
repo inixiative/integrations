@@ -12,10 +12,7 @@ type CallableProviderOperation = ApiOperation<
   Record<never, never>
 >;
 
-export const providerOperationOrThrow = (
-  provider: Provider,
-  key: string,
-): CallableProviderOperation => {
+export const providerOperation = (provider: Provider, key: string): CallableProviderOperation => {
   const operations = providerOperations[provider];
   if (!Object.hasOwn(operations, key)) throw new ApiError('unsupported_operation', 400);
   // why: an operation's call type is its parsed input, and it parses whatever it is handed.
