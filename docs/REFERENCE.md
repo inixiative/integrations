@@ -102,7 +102,7 @@ type ProviderOperationInput = {
 };
 ```
 
-- `providerOperationOrThrow(provider, key)` returns the callable operation or throws `ApiError('unsupported_operation', 400)`.
+- `providerOperation(provider, key)` returns the callable operation or throws `ApiError('unsupported_operation', 400)`.
 - `findProviderOperation(provider, key)` returns the operation or `undefined`.
 - `operationInputSchemaOf(operation)` extracts the inner `input` Zod object schema from a non-batch catalog operation (or `null` for batch operations).
 - `subjectId` is used by `githubOrganization` `git.fetchToken.create` to pass the GitHub App `installationId`.

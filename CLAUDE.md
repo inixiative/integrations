@@ -28,7 +28,7 @@ Read [docs/ADDING-A-PROVIDER.md](docs/ADDING-A-PROVIDER.md) before adding or cha
 src/
   contracts.ts            provider enum, definition and credential types
   catalog/                providers.ts (the ordered list), catalogOperations and the helpers that read it
-  operations/             providerOperations (the registry), providerOperationOrThrow, providerOperationInputSchema, ProviderOperationInput, ProviderOperationSet
+  operations/             providerOperations (the registry), providerOperation, providerOperationInputSchema, ProviderOperationInput, ProviderOperationSet
   credentials/            credentialAuth, code exchange, renewal, minting, credential checks
   resources/              identifier, metadata and configuration schemas per provider
   integrationFamilies/    <family>IntegrationFamily.ts: one consent shared by several providers, never a provider itself

@@ -12,8 +12,8 @@ import {
   subscriptionRuntimeSchema,
 } from '../src/contracts';
 import { credentialAuth } from '../src/credentials/credentialAuth';
+import { providerOperation } from '../src/operations/providerOperation';
 import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
-import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 import { providerOperations } from '../src/operations/providerOperations';
 import { modelIdSchema, modelPreferenceSchema } from '../src/providers/models/contracts';
 import { resourceExternalIdSchemas } from '../src/resources/resourceExternalIdSchemas';
@@ -98,7 +98,7 @@ const call = (
   send: ApiSend,
   { method = methodOf(provider), token = 'private-provider-token' } = {},
 ) =>
-  providerOperationOrThrow(provider, operation)(
+  providerOperation(provider, operation)(
     {
       baseUrl: findProvider(provider)?.apiBaseUrl ?? '',
       auth: credentialAuth({ provider, method, token: async () => token }),
@@ -169,14 +169,12 @@ describe('the catalog is generated from the operations', () => {
           operation.key === 'inference.create' ||
           operation.key === 'subscription.use';
         expect(declaredElsewhere).toBe(true);
-        expect(() => providerOperationOrThrow(definition.key, operation.key)).toThrow(
+        expect(() => providerOperation(definition.key, operation.key)).toThrow(
           'unsupported_operation',
         );
       }
-    expect(() => providerOperationOrThrow('slack', 'chat.postMessage')).toThrow(
-      'unsupported_operation',
-    );
-    expect(() => providerOperationOrThrow('slack', 'toString')).toThrow('unsupported_operation');
+    expect(() => providerOperation('slack', 'chat.postMessage')).toThrow('unsupported_operation');
+    expect(() => providerOperation('slack', 'toString')).toThrow('unsupported_operation');
   });
 });
 

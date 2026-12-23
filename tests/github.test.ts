@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import type { ApiSend } from '@inixiative/api-client';
 import { bearerAuth } from '@inixiative/api-client/operation';
 import { acceptedCredentialMethods } from '../src/catalog/acceptedCredentialMethods';
+import { providerOperation } from '../src/operations/providerOperation';
 import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
-import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 import { githubApiBaseUrl } from '../src/providers/github/githubApiBaseUrl';
 
 const bytes = Buffer.from('export const answer = 42;');
@@ -29,7 +29,7 @@ const client = (send: ApiSend) => ({
   send,
 });
 const run = (operation: string, value: ProviderOperationInput, send: ApiSend) =>
-  providerOperationOrThrow('githubOrganization', operation)(client(send), value);
+  providerOperation('githubOrganization', operation)(client(send), value);
 const read = (data: unknown, operation = 'blobs.read', value = input) =>
   run(operation, value, async () => Response.json(data));
 const sent = async (operation: string, value = input) => {
@@ -169,7 +169,7 @@ describe('GitHub scoped immutable reads', () => {
         resource: { ...input.resource, kind: 'repositoryBlob' },
       }),
     ).rejects.toThrow('invalid_request');
-    expect(() => providerOperationOrThrow('githubOrganization', 'pulls.merge')).toThrow(
+    expect(() => providerOperation('githubOrganization', 'pulls.merge')).toThrow(
       'unsupported_operation',
     );
     expect(acceptedCredentialMethods('githubOrganization')).not.toContain('bearer');

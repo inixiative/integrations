@@ -2,8 +2,8 @@ import { describe, expect, it } from 'bun:test';
 import type { ApiSend } from '@inixiative/api-client';
 import { findProvider } from '../src/catalog/findProvider';
 import { credentialAuth } from '../src/credentials/credentialAuth';
+import { providerOperation } from '../src/operations/providerOperation';
 import type { ProviderOperationInput } from '../src/operations/providerOperationInput';
-import { providerOperationOrThrow } from '../src/operations/providerOperationOrThrow';
 
 const label = (limit = 3, input = {}): ProviderOperationInput => ({
   configuration: {},
@@ -48,7 +48,7 @@ const run = (
   input: ProviderOperationInput | ProviderOperationInput[],
   send: ApiSend,
 ) =>
-  providerOperationOrThrow('gmail', operation)(
+  providerOperation('gmail', operation)(
     {
       baseUrl: findProvider('gmail')?.apiBaseUrl ?? '',
       auth: credentialAuth({
