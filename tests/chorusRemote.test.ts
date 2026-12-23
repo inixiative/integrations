@@ -203,7 +203,7 @@ describe('createChorusRemote', () => {
     await remote.call('chorus.advise', { moment: 'hi' });
     expect(calls).toEqual([
       { projectId: 'p1', timeoutMs: 6_000 },
-      { projectId: 'p1', timeoutMs: 60_000 },
+      { projectId: 'p1', timeoutMs: 180_000 },
     ]);
   });
 });

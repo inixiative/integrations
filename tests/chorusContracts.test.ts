@@ -154,7 +154,7 @@ test('chorus.checkIn takes a running turn: its moment, the asks before it and it
 
   const noMoment = chorusInputSchemas['chorus.checkIn'].safeParse({ observations: [] });
   expect(noMoment.success).toBe(false);
-  expect(relayedOperations['chorus.checkIn'].timeoutMs).toBe(30_000);
+  expect(relayedOperations['chorus.checkIn'].timeoutMs).toBe(180_000);
 });
 
 test('chorus schemas bound domain ids, threadKnowledge size, deadlines, and outcomes', () => {
@@ -163,10 +163,10 @@ test('chorus schemas bound domain ids, threadKnowledge size, deadlines, and outc
   expect(chorusDomainIdSchema.safeParse('.hidden').success).toBe(false);
   expect(chorusDomainIdSchema.safeParse('a..b').success).toBe(false);
   expect(
-    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 60_000 }).success,
+    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 180_000 }).success,
   ).toBe(true);
   expect(
-    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 60_001 }).success,
+    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 180_001 }).success,
   ).toBe(false);
 
   const exactMaxDomains: Record<string, string> = {};

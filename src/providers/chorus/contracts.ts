@@ -25,7 +25,7 @@ export const chorusContextLimit = 32_000;
 export const chorusKnowledgeLimit = 16_000;
 export const chorusAnswerTextLimit = 20_000;
 export const chorusDomainCountLimit = 200;
-export const chorusMaxDeadlineMs = 60_000;
+export const chorusMaxDeadlineMs = 180_000;
 
 export const chorusThreadKnowledgeSchema = z
   .record(chorusDomainIdSchema, z.string().max(chorusKnowledgeLimit))
@@ -305,17 +305,17 @@ export const chorusDeniedRefusals = [
 ] as const satisfies readonly ChorusRefusal[];
 
 export const chorusOperationTimeoutMs: Record<ChorusOperation, number> = {
-  'chorus.advise': 60_000,
-  'chorus.guard': 60_000,
-  'chorus.brief': 60_000,
-  'chorus.consumed': 60_000,
-  'chorus.milestone': 30_000,
-  'chorus.handBack': 60_000,
-  'chorus.checkIn': 30_000,
-  'chorus.review': 60_000,
-  'chorus.conventions': 15_000,
-  'chorus.debugReason': 30_000,
-  'chorus.projectActivity': 45_000,
+  'chorus.advise': chorusMaxDeadlineMs,
+  'chorus.guard': chorusMaxDeadlineMs,
+  'chorus.brief': chorusMaxDeadlineMs,
+  'chorus.consumed': chorusMaxDeadlineMs,
+  'chorus.milestone': chorusMaxDeadlineMs,
+  'chorus.handBack': chorusMaxDeadlineMs,
+  'chorus.checkIn': chorusMaxDeadlineMs,
+  'chorus.review': chorusMaxDeadlineMs,
+  'chorus.conventions': chorusMaxDeadlineMs,
+  'chorus.debugReason': chorusMaxDeadlineMs,
+  'chorus.projectActivity': chorusMaxDeadlineMs,
 };
 
 export const chorusRelayedOperations = {
