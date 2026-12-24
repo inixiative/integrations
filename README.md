@@ -328,6 +328,10 @@ For one authorized `commits.create` call against `acme/payments`, four packages 
 
 **`v0.9.2`:** 7,214 lines (274 KB) of production TypeScript across 266 files in `src/`; 5,385 lines (198 KB) across 24 files in `tests/` (23 test suites, 174 tests, 1,766 assertions); 25 provider definitions and 4 integration families, 41 callable catalog operations, and 18 event leaves.
 
+## Contributing
+
+Contributions are welcome. Read the [contributing guide](https://github.com/inixiative/.github/blob/main/CONTRIBUTING.md) before you open a pull request. Aron Greenspan and the inixiative project own all inixiative work, and merged contributions become theirs under the contributor agreement.
+
 ## License
 
 MIT
