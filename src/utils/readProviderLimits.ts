@@ -6,15 +6,27 @@ import { providerReadingSchema } from './providerReadingSchema';
 const ANTHROPIC_WINDOWS = ['requests', 'tokens', 'input-tokens', 'output-tokens'] as const;
 const OPENAI_WINDOWS = ['requests', 'tokens'] as const;
 
-/** A subscription's own windows. Their ids are the ones agent-session reports for the same limits. */
+/** A subscription's own windows. Their ids are the ones agent-session reports for the same limits. ChatGPT's say only which comes first, so it sends their length. */
 const SUBSCRIPTION_WINDOWS = {
   messages: [
-    { id: 'five_hour', header: 'anthropic-ratelimit-unified-5h', used: 'utilization', scale: 100 },
-    { id: 'seven_day', header: 'anthropic-ratelimit-unified-7d', used: 'utilization', scale: 100 },
+    {
+      id: 'five_hour',
+      header: 'anthropic-ratelimit-unified-5h',
+      used: 'utilization',
+      scale: 100,
+      minutes: 5 * 60,
+    },
+    {
+      id: 'seven_day',
+      header: 'anthropic-ratelimit-unified-7d',
+      used: 'utilization',
+      scale: 100,
+      minutes: 7 * 24 * 60,
+    },
   ],
   responses: [
-    { id: 'primary', header: 'x-codex-primary', used: 'used-percent', scale: 1 },
-    { id: 'secondary', header: 'x-codex-secondary', used: 'used-percent', scale: 1 },
+    { id: 'primary', header: 'x-codex-primary', used: 'used-percent', scale: 1, minutes: null },
+    { id: 'secondary', header: 'x-codex-secondary', used: 'used-percent', scale: 1, minutes: null },
   ],
   generateContent: [],
 } as const;
@@ -43,9 +55,11 @@ const resetsAt = (value: string | null, now: number): number | null => {
 };
 
 const subscriptionWindows = (protocol: InferenceProtocol, headers: Headers) =>
-  SUBSCRIPTION_WINDOWS[protocol].flatMap(({ id, header, used, scale }) => {
+  SUBSCRIPTION_WINDOWS[protocol].flatMap(({ id, header, used, scale, minutes }) => {
     const share = headerNumber(headers.get(`${header}-${used}`));
-    if (share === null || share < 0) return [];
+    const windowMinutes = minutes ?? headerNumber(headers.get(`${header}-window-minutes`));
+    // why: ChatGPT sends a window the plan does not have as one of 0 minutes
+    if (share === null || share < 0 || windowMinutes === 0) return [];
     const resetSeconds = headerNumber(
       headers.get(`${header}-reset${protocol === 'responses' ? '-at' : ''}`),
     );
@@ -54,6 +68,7 @@ const subscriptionWindows = (protocol: InferenceProtocol, headers: Headers) =>
         id,
         usedPercent: Math.min(100, share * scale),
         resetsAt: resetSeconds ? Math.round(resetSeconds * 1000) : null,
+        ...(windowMinutes && { windowMinutes }),
       },
     ];
   });
