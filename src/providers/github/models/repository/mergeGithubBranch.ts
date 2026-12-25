@@ -9,7 +9,9 @@ import {
   repositoryCallRowDefinitions,
   repositoryResourceKind,
 } from '../../contracts';
-import { githubRestPostRequest } from './githubRestPostRequest';
+import { githubRequestHeaders } from '../../githubRequestHeaders';
+import { fetchGithubMergeChanges } from './fetchGithubMergeChanges';
+import { githubRepositoryCoords } from './githubRepositoryCoords';
 
 const key = githubOperationSchema.enum['branches.merge'];
 
@@ -22,20 +24,25 @@ export const mergeGithubBranch = makeApiOperation({
     resourceKind: repositoryResourceKind,
     requiredScopes: ['contents:write'],
     callRow: repositoryCallRowDefinitions[key],
+    changes: {
+      operation: githubOperationSchema.enum['commits.create'],
+      fetch: fetchGithubMergeChanges,
+    },
   },
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],
     repositoryResourceKind,
     githubInputSchemas[key],
   ),
-  toRequest: ({ resource, input }) =>
-    githubRestPostRequest(resource.metadata.fullName, 'merges', {
-      head: input.head,
-      base: input.base,
-      ...(input.message !== undefined ? { commit_message: input.message } : {}),
-    }),
-  // GitHub sends no body when the base already holds the branch, and that is `provider_empty_response`.
+  // Never forced, so GitHub refuses it unless `headSha` still holds everything on the base.
+  toRequest: ({ resource, input }) => ({
+    path: 'repos/:owner/:repository/git/refs/heads/:base',
+    method: 'PATCH',
+    params: { ...githubRepositoryCoords(resource.metadata.fullName), base: input.base },
+    headers: githubRequestHeaders,
+    body: { sha: input.headSha, force: false },
+  }),
   parse: ({ body }) => ({
-    mergeCommitSha: z.object({ sha: gitObjectIdSchema }).parse(body).sha,
+    headSha: z.object({ object: z.object({ sha: gitObjectIdSchema }) }).parse(body).object.sha,
   }),
 });

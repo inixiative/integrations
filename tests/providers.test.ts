@@ -51,7 +51,9 @@ const operationSampleInput = (
           changes: [{ path: 'docs/a.md', content: 'hi' }],
         };
       case 'branches.merge':
-        return { head: 'oracle/docs', base: 'main' };
+        return { head: 'oracle/docs', headSha: sha, base: 'main' };
+      case 'branches.update':
+        return { branch: 'oracle/docs', from: 'main' };
       case 'pulls.create':
         return { title: 'Update docs', head: 'oracle/docs', base: 'main' };
       case 'git.fetchToken.create':

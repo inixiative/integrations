@@ -13,6 +13,7 @@ import { fetchGithubPullReviews } from './fetchGithubPullReviews';
 import { fetchGithubPullReviewThreads } from './fetchGithubPullReviewThreads';
 import { fetchGithubTree } from './fetchGithubTree';
 import { mergeGithubBranch } from './mergeGithubBranch';
+import { updateGithubBranch } from './updateGithubBranch';
 
 export const githubRepositoryOperations = defineApiOperations({
   'commits.read': fetchGithubCommit,
@@ -27,6 +28,7 @@ export const githubRepositoryOperations = defineApiOperations({
   'issues.comments.read': fetchGithubIssueComments,
   'refs.create': createGithubRef,
   'commits.create': createGithubCommit,
+  'branches.update': updateGithubBranch,
   'branches.merge': mergeGithubBranch,
   'pulls.create': createGithubPull,
 });
