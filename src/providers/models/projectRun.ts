@@ -1,6 +1,8 @@
 import { type SignetClient, SignetHttpError } from '@inixiative/signet';
 import { z } from 'zod';
+import type { SubscriptionRuntime } from '../../contracts';
 import type { modelPreferenceSchema } from './contracts';
+import { subscriptionEndpoints } from './subscriptionEndpoints';
 
 export class InvalidProjectRun extends Error {
   constructor() {
@@ -12,12 +14,18 @@ export type ProjectRunPreference = z.infer<typeof modelPreferenceSchema> & {
   resources?: readonly { id: string; integrationId: string }[];
 };
 
+type RunAccess = { runtime: SubscriptionRuntime; authentication: 'subscription' | 'api-key' };
+
+/** A run calls through the gateway, except on a subscription that can't go through a proxy yet. */
+const isReleased = ({ runtime, authentication }: RunAccess) =>
+  authentication === 'subscription' && !subscriptionEndpoints[runtime];
+
 export const runGatewayPath = (
   id: string,
-  runtime: string,
+  runtime: SubscriptionRuntime,
   authentication: 'subscription' | 'api-key',
 ) =>
-  authentication === 'subscription'
+  isReleased({ runtime, authentication })
     ? '/api/v1/access/releaseSubscription'
     : `/api/v1/access/gateway/${id}${runtime === 'codex' ? '/v1' : ''}`;
 
@@ -96,7 +104,7 @@ export async function resolveProjectRun(
     const deadline = (expiresAt: string | null) =>
       Math.min(Date.parse(binding.expiresAt), expiresAt ? Date.parse(expiresAt) : Infinity);
     const renew = async () => {
-      if (authentication !== 'api-key') throw new InvalidProjectRun();
+      if (isReleased(choice)) throw new InvalidProjectRun();
       const token = z
         .object({ secret: z.string().regex(/^kingdom_run_[\w-]{43}$/), expiresAt: future })
         .safeParse(await client.post('renewRun', { bindingId: id }));
@@ -104,28 +112,24 @@ export async function resolveProjectRun(
       return { secret: token.data.secret, expiresAt: deadline(token.data.expiresAt) };
     };
     const releaseSubscription = async () => {
-      if (authentication !== 'subscription') throw new InvalidProjectRun();
-      const secret = z.string().regex(/^[^\s\0]{1,16000}$/);
+      if (!isReleased(choice)) throw new InvalidProjectRun();
       const result = z
         .object({
           bindingId: z.literal(id),
           runtime: z.literal(runtime),
           integrationId: z.literal(binding.integrationId),
           capacityId: z.literal(binding.capacityId),
-          accessToken: secret,
-          idToken: secret.nullish(),
-          accountId: secret.nullish(),
+          accessToken: z.string().regex(/^[^\s\0]{1,16000}$/),
           expiresAt: future.nullable(),
         })
         .safeParse(await client.post('releaseSubscription', { bindingId: id }));
       if (!result.success) throw new InvalidProjectRun();
-      const { accessToken, idToken, accountId } = result.data;
-      const expiresAt = deadline(result.data.expiresAt);
-      if (runtime === 'claude') return { runtime, accessToken, expiresAt } as const;
       // why: the Antigravity CLI renews from the refresh token on the host; that is the stored token.
-      if (runtime === 'gemini') return { runtime, refreshToken: accessToken, expiresAt } as const;
-      if (!idToken || !accountId) throw new InvalidProjectRun();
-      return { runtime, accessToken, idToken, accountId, expiresAt } as const;
+      return {
+        runtime: 'gemini',
+        refreshToken: result.data.accessToken,
+        expiresAt: deadline(result.data.expiresAt),
+      } as const;
     };
     return { id, runId, choice, binding, revoke, renew, releaseSubscription };
   }

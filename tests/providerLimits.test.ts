@@ -51,6 +51,36 @@ describe('readProviderLimits', () => {
     });
   });
 
+  test("a subscription's windows are read under the ids agents report them with", () => {
+    const claude = readProviderLimits(
+      'messages',
+      new Headers({
+        'anthropic-ratelimit-unified-status': 'allowed',
+        'anthropic-ratelimit-unified-5h-utilization': '0.25',
+        'anthropic-ratelimit-unified-5h-reset': '1791468000',
+        'anthropic-ratelimit-unified-7d-utilization': '1.04',
+        'anthropic-ratelimit-unified-7d-reset': 'soon',
+      }),
+      200,
+      now,
+    );
+    expect(claude?.windows).toEqual([
+      { id: 'five_hour', usedPercent: 25, resetsAt: 1791468000000 },
+      { id: 'seven_day', usedPercent: 100, resetsAt: null },
+    ]);
+    const codex = readProviderLimits(
+      'responses',
+      new Headers({
+        'x-codex-primary-used-percent': '12.5',
+        'x-codex-primary-reset-at': '1791468000',
+        'x-codex-secondary-used-percent': '-1',
+      }),
+      200,
+      now,
+    );
+    expect(codex?.windows).toEqual([{ id: 'primary', usedPercent: 12.5, resetsAt: 1791468000000 }]);
+  });
+
   test('429 is rate-limited even with no usable limit headers', () => {
     expect(readProviderLimits('messages', new Headers(), 429, now)).toEqual({
       rateLimited: true,

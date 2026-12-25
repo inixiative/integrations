@@ -154,7 +154,7 @@ Each multi-page list walk is exported as a service under `src/providers/<provide
 
 ## Inference rate limits and cooldowns
 
-`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
+`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). A subscription's own windows are read too: Claude's as `five_hour` and `seven_day`, ChatGPT's as `primary` and `secondary`. `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
 
 ```ts
 import { providerCooldown } from '@inixiative/integrations/utils/providerCooldown';
@@ -196,7 +196,8 @@ Public provider wire contract modules re-exported from `@inixiative/integrations
 Subpath-only runtime helpers (not re-exported from the root barrel):
 
 - `ThreadHostExtension` (`@inixiative/integrations/providers/foundry/threadHostExtension`) and `attachThreadStreams` (`@inixiative/integrations/providers/foundry/attachThreadStreams`) for `InstallationSocket` hosts serving Foundry conversation threads.
-- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, and `ProjectRunPreference` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `renew`, and `releaseSubscription` handles.
+- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, and `ProjectRunPreference` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `renew`, and `releaseSubscription` handles. A run calls through the gateway with the token `renew` returns, on an API key or on a Claude or ChatGPT subscription. Only an Antigravity subscription, which can't go through a proxy yet, is released with `releaseSubscription`.
+- `subscriptionEndpoints` (`@inixiative/integrations/providers/models/subscriptionEndpoints`): the protocol and address a provider's own program uses on a subscription, for a proxy that puts your own login on your own calls. A runtime with no entry can't go through a proxy yet.
 
 ## `ApiError` codes
 

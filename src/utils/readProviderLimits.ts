@@ -6,6 +6,19 @@ import { providerReadingSchema } from './providerReadingSchema';
 const ANTHROPIC_WINDOWS = ['requests', 'tokens', 'input-tokens', 'output-tokens'] as const;
 const OPENAI_WINDOWS = ['requests', 'tokens'] as const;
 
+/** A subscription's own windows. Their ids are the ones agent-session reports for the same limits. */
+const SUBSCRIPTION_WINDOWS = {
+  messages: [
+    { id: 'five_hour', header: 'anthropic-ratelimit-unified-5h', used: 'utilization', scale: 100 },
+    { id: 'seven_day', header: 'anthropic-ratelimit-unified-7d', used: 'utilization', scale: 100 },
+  ],
+  responses: [
+    { id: 'primary', header: 'x-codex-primary', used: 'used-percent', scale: 1 },
+    { id: 'secondary', header: 'x-codex-secondary', used: 'used-percent', scale: 1 },
+  ],
+  generateContent: [],
+} as const;
+
 const usedPercent = (limit: string | null, remaining: string | null): number | null => {
   const total = headerNumber(limit),
     left = headerNumber(remaining);
@@ -29,13 +42,29 @@ const resetsAt = (value: string | null, now: number): number | null => {
   return matched ? Math.round(now + total) : null;
 };
 
+const subscriptionWindows = (protocol: InferenceProtocol, headers: Headers) =>
+  SUBSCRIPTION_WINDOWS[protocol].flatMap(({ id, header, used, scale }) => {
+    const share = headerNumber(headers.get(`${header}-${used}`));
+    if (share === null || share < 0) return [];
+    const resetSeconds = headerNumber(
+      headers.get(`${header}-reset${protocol === 'responses' ? '-at' : ''}`),
+    );
+    return [
+      {
+        id,
+        usedPercent: Math.min(100, share * scale),
+        resetsAt: resetSeconds ? Math.round(resetSeconds * 1000) : null,
+      },
+    ];
+  });
+
 export const readProviderLimits = (
   protocol: InferenceProtocol,
   headers: Headers,
   status: number,
   now = Date.now(),
 ): ProviderReading | null => {
-  const windows = (
+  const keyWindows = (
     protocol === 'messages'
       ? ANTHROPIC_WINDOWS.map((id) => ({
           id,
@@ -57,6 +86,7 @@ export const readProviderLimits = (
       ? []
       : [{ id: window.id, usedPercent: used, resetsAt: resetsAt(window.reset, now) }];
   });
+  const windows = [...keyWindows, ...subscriptionWindows(protocol, headers)];
   const rateLimit = readRateLimit(headers, status, now);
   if (!windows.length && !rateLimit.rateLimited) return null;
   // why: a malformed header must never throw into the gateway; the caller treats null as "nothing learned".
