@@ -199,7 +199,7 @@ const commit = await fetchGithubCommit(
 // { sha: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2', tree: { sha: '1111111111111111111111111111111111111111' } }
 ```
 
-GitHub write operations (`refs.create`, `commits.create`, `pulls.create`) follow the same single-request rule: `commits.create` runs GraphQL `createCommitOnBranch` with structural path checks (rejecting `.git`, `.gitmodules`, `.github/workflows`, `CODEOWNERS`, and file changes over 512,000 characters of total content, with paths up to 512 characters and at most 50 changes), and `git.fetchToken.create` on `githubOrganization` mints a single-repository `contents:read` installation token verified against `repository_selection === 'selected'`.
+GitHub write operations (`refs.create`, `commits.create`, `branches.merge`, `pulls.create`) follow the same single-request rule: `commits.create` runs GraphQL `createCommitOnBranch` with structural path checks (rejecting `.git`, `.gitmodules`, `.github/workflows`, `CODEOWNERS`, and file changes over 512,000 characters of total content, with paths up to 512 characters and at most 50 changes), `branches.merge` names both branches, so a Signet lens can limit what may be merged and into what, which a pull request number cannot, and `git.fetchToken.create` on `githubOrganization` mints a single-repository `contents:read` installation token verified against `repository_selection === 'selected'`.
 
 ## Credentials and token renewal
 

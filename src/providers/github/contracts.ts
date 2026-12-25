@@ -116,6 +116,7 @@ export const githubOperationSchema = z.enum([
   'commits.read',
   'trees.read',
   'blobs.read',
+  'checks.read',
   'pulls.read',
   'pulls.commits.read',
   'pulls.reviews.read',
@@ -124,6 +125,7 @@ export const githubOperationSchema = z.enum([
   'issues.comments.read',
   'refs.create',
   'commits.create',
+  'branches.merge',
   'pulls.create',
   'git.fetchToken.create',
 ]);
@@ -133,6 +135,7 @@ export const githubOperationNames: Record<GithubOperation, string> = {
   'commits.read': 'Read an immutable repository commit',
   'trees.read': 'Read an immutable repository tree',
   'blobs.read': 'Read an immutable repository file',
+  'checks.read': 'Read the checks that ran on a commit',
   'pulls.read': 'Read a pull request',
   'pulls.commits.read': 'Read commits on a pull request',
   'pulls.reviews.read': 'Read reviews on a pull request',
@@ -141,6 +144,7 @@ export const githubOperationNames: Record<GithubOperation, string> = {
   'issues.comments.read': 'Read comments on a repository issue or pull request',
   'refs.create': 'Create a new branch reference',
   'commits.create': 'Commit file changes directly onto a branch',
+  'branches.merge': 'Merge one branch into another',
   'pulls.create': 'Open a pull request',
   'git.fetchToken.create': 'Mint a short-lived read-only Git fetch token for this repository',
 };
@@ -153,6 +157,7 @@ export const githubInputSchemas = {
   'commits.read': z.strictObject({ objectId: gitObjectIdSchema }),
   'trees.read': z.strictObject({ objectId: gitObjectIdSchema }),
   'blobs.read': z.strictObject({ objectId: gitObjectIdSchema }),
+  'checks.read': z.strictObject({ objectId: gitObjectIdSchema }),
   'pulls.read': z.strictObject({ pullNumber: githubNumberSchema }),
   'pulls.commits.read': z.strictObject({
     pullNumber: githubNumberSchema,
@@ -180,6 +185,11 @@ export const githubInputSchemas = {
     expectedHeadSha: gitObjectIdSchema,
     message: gitCommitMessageSchema,
     changes: gitFileChangesSchema,
+  }),
+  'branches.merge': z.strictObject({
+    head: gitBranchNameSchema,
+    base: gitBranchNameSchema,
+    message: gitCommitMessageSchema.optional(),
   }),
   'pulls.create': z.strictObject({
     title: z.string().min(1).max(256),
@@ -219,6 +229,13 @@ export const repositoryCallRowDefinitions = {
           }))
         : [{ branch, path: '' }];
     },
+  },
+  'branches.merge': {
+    model: 'RepositoryMergeCall',
+    fields: ['head', 'base'] as readonly string[],
+    rows: (input: Record<string, unknown>) => [
+      { head: String(input.head ?? ''), base: String(input.base ?? '') },
+    ],
   },
   'pulls.create': {
     model: 'RepositoryPullCall',
