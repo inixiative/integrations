@@ -34,5 +34,14 @@ export const updateGithubBranch = makeApiOperation({
       head: input.from,
     }),
   // GitHub sends no body when the branch already holds it all, and that is `provider_empty_response`.
-  parse: ({ body }) => ({ headSha: z.object({ sha: gitObjectIdSchema }).parse(body).sha }),
+  parse: ({ body }) => {
+    const { sha, parents } = z
+      .object({
+        sha: gitObjectIdSchema,
+        // The first parent of a merge is the commit it was made on.
+        parents: z.tuple([z.object({ sha: gitObjectIdSchema })]).rest(z.unknown()),
+      })
+      .parse(body);
+    return { headSha: sha, previousSha: parents[0].sha };
+  },
 });

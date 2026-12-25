@@ -565,9 +565,10 @@ describe('GitHub scoped immutable reads', () => {
     const updated = await run('branches.update', update, async (req) => {
       expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/merges');
       expect(await req.json()).toEqual({ base: 'oracle/docs', head: 'main' });
-      return Response.json({ sha: shaC }, { status: 201 });
+      const parents = [{ sha: shaB }, { sha: shaA }];
+      return Response.json({ sha: shaC, parents }, { status: 201 });
     });
-    expect(updated).toEqual({ headSha: shaC });
+    expect(updated).toEqual({ headSha: shaC, previousSha: shaB });
     const nothingNew = async () => new Response(null, { status: 204 });
     await expect(run('branches.update', update, nothingNew)).rejects.toThrow(
       'provider_empty_response',
