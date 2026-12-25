@@ -1,4 +1,5 @@
 import type { CatalogOperationMeta } from '../catalog/catalogOperationMeta';
+import type { ProviderOperationChanges } from './providerOperationChanges';
 
 export type ProviderOperationMeta = CatalogOperationMeta & {
   callRow?: {
@@ -6,5 +7,6 @@ export type ProviderOperationMeta = CatalogOperationMeta & {
     readonly fields: readonly string[];
     readonly rows: (input: Record<string, unknown>) => Record<string, unknown>[];
   };
+  changes?: ProviderOperationChanges;
   executionAuth?: 'app';
 };

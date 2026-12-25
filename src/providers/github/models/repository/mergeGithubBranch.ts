@@ -9,6 +9,7 @@ import {
   repositoryCallRowDefinitions,
   repositoryResourceKind,
 } from '../../contracts';
+import { fetchGithubMergeChanges } from './fetchGithubMergeChanges';
 import { githubRestPostRequest } from './githubRestPostRequest';
 
 const key = githubOperationSchema.enum['branches.merge'];
@@ -22,6 +23,10 @@ export const mergeGithubBranch = makeApiOperation({
     resourceKind: repositoryResourceKind,
     requiredScopes: ['contents:write'],
     callRow: repositoryCallRowDefinitions[key],
+    changes: {
+      operation: githubOperationSchema.enum['commits.create'],
+      fetch: fetchGithubMergeChanges,
+    },
   },
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],

@@ -41,6 +41,68 @@ const sent = async (operation: string, value = input) => {
   return requests;
 };
 
+describe('what a merge would bring in', () => {
+  const [base, first, side, head] = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(40));
+  const merge = { ...input, input: { head: 'oracle/docs', base: 'main', message: 'docs: merge' } };
+  const commit = (id = '', ...parents: (string | undefined)[]) => ({
+    sha: id,
+    parents: parents.map((parent) => ({ sha: parent })),
+  });
+  const changes = (answer: Record<string, unknown>) => {
+    const { changes: declared } = providerOperation('githubOrganization', 'branches.merge')
+      .definition.meta as NonNullable<ReturnType<typeof providerOperation>['definition']['meta']>;
+    if (!declared) throw new Error('a merge declares what it changes');
+    expect(declared.operation).toBe('commits.create');
+    return declared.fetch(
+      client(async (request) => {
+        expect(request.method).toBe('GET');
+        expect(decodeURIComponent(new URL(request.url).pathname)).toBe(
+          '/repos/inixiative/kingdom/compare/main...oracle/docs',
+        );
+        return Response.json({ merge_base_commit: { sha: base }, ...answer });
+      }),
+      merge,
+    );
+  };
+
+  it('is a row for every file, both names of a renamed one, and the commit that was read', async () => {
+    expect(
+      await changes({
+        total_commits: 3,
+        // The branch's last commit is a merge, and GitHub need not list it last.
+        commits: [commit(head, first, side), commit(first, base), commit(side, base)],
+        files: [
+          { filename: 'docs/a.md' },
+          { filename: 'docs/b.md', previous_filename: 'src/secret.ts' },
+        ],
+      }),
+    ).toEqual({
+      rows: ['docs/a.md', 'docs/b.md', 'src/secret.ts'].map((path) => ({
+        branch: 'oracle/docs',
+        path,
+      })),
+      input: { head: head ?? '', base: 'main', message: 'docs: merge' },
+    });
+  });
+
+  it('names the commit both branches share when the base already holds the branch', async () => {
+    const { rows, input: sentInput } = await changes({ total_commits: 0, commits: [], files: [] });
+    expect(rows).toEqual([]);
+    expect(sentInput.head).toBe(base);
+  });
+
+  it('refuses a comparison GitHub cut short', async () => {
+    const files = Array.from({ length: 300 }, (_, at) => ({ filename: `docs/${at}.md` }));
+    const commits = [commit(head, base)];
+    await expect(changes({ total_commits: 1, commits, files })).rejects.toThrow(
+      'comparison_incomplete',
+    );
+    await expect(changes({ total_commits: 251, commits, files: [] })).rejects.toThrow(
+      'comparison_incomplete',
+    );
+  });
+});
+
 describe('GitHub scoped immutable reads', () => {
   it('pins host, object identity, version and method without following redirects', async () => {
     const [request] = await sent('blobs.read');

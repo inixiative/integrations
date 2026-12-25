@@ -1,6 +1,7 @@
 import { ApiError } from '@inixiative/api-client';
 import type { AnyApiOperation, ApiOperation } from '@inixiative/api-client/operation';
 import type { Provider } from '../contracts';
+import type { ProviderOperationChanges } from './providerOperationChanges';
 import type { ProviderOperationInput } from './providerOperationInput';
 import type { ProviderOperationMeta } from './providerOperationMeta';
 import { providerOperations } from './providerOperations';
@@ -8,7 +9,12 @@ import { providerOperations } from './providerOperations';
 type CallableProviderOperation = ApiOperation<
   ProviderOperationInput | ProviderOperationInput[],
   unknown,
-  AnyApiOperation['definition'] & { meta?: ProviderOperationMeta; batch?: { maxItems: number } },
+  AnyApiOperation['definition'] & {
+    meta?: Omit<ProviderOperationMeta, 'changes'> & {
+      changes?: ProviderOperationChanges<ProviderOperationInput>;
+    };
+    batch?: { maxItems: number };
+  },
   Record<never, never>
 >;
 
