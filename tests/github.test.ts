@@ -249,6 +249,38 @@ describe('GitHub scoped immutable reads', () => {
       ),
     ).rejects.toThrow('provider_not_found');
 
+    const review = (login: string, authorCanPushToRepository: boolean) => ({
+      databaseId: 1,
+      state: 'APPROVED',
+      body: '',
+      submittedAt: '2026-12-10T02:00:00Z',
+      author: { login },
+      authorCanPushToRepository,
+      commit: { oid: shaB },
+    });
+    const reviews = await read(
+      {
+        data: {
+          repository: {
+            pullRequest: {
+              reviews: {
+                pageInfo: { hasNextPage: false, endCursor: null },
+                nodes: [review('aron', true), review('a-stranger', false)],
+              },
+            },
+          },
+        },
+      },
+      'pulls.reviews.read',
+      { ...input, input: { pullNumber: 42 } },
+    );
+    expect(reviews).toMatchObject({
+      reviews: [
+        { author: 'aron', state: 'APPROVED', authorCanPush: true, commitSha: shaB },
+        { author: 'a-stranger', state: 'APPROVED', authorCanPush: false },
+      ],
+    });
+
     const threads = await read(
       {
         data: {

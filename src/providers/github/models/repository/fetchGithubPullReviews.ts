@@ -25,6 +25,7 @@ const pageSchema = z.object({
       body: z.string(),
       submittedAt: z.string().nullable(),
       author: z.object({ login: z.string() }).nullable(),
+      authorCanPushToRepository: z.boolean(),
       commit: z.object({ oid: gitObjectIdSchema }).nullable(),
     }),
   ),
@@ -48,7 +49,7 @@ export const fetchGithubPullReviews = makeApiOperation({
   toRequest: ({ resource, input, limit }) =>
     githubGraphqlRequest(
       resource.metadata.fullName,
-      'query RepositoryPullReviews($owner: String!, $repository: String!, $number: Int!, $first: Int!, $after: String) { repository(owner: $owner, name: $repository) { pullRequest(number: $number) { reviews(first: $first, after: $after) { pageInfo { hasNextPage endCursor } nodes { databaseId state body submittedAt author { login } commit { oid } } } } } }',
+      'query RepositoryPullReviews($owner: String!, $repository: String!, $number: Int!, $first: Int!, $after: String) { repository(owner: $owner, name: $repository) { pullRequest(number: $number) { reviews(first: $first, after: $after) { pageInfo { hasNextPage endCursor } nodes { databaseId state body submittedAt author { login } authorCanPushToRepository commit { oid } } } } } }',
       {
         number: input.pullNumber,
         first: limit,
@@ -71,6 +72,7 @@ export const fetchGithubPullReviews = makeApiOperation({
         body: review.body,
         submittedAt: review.submittedAt,
         author: review.author?.login ?? null,
+        authorCanPush: review.authorCanPushToRepository,
         commitSha: review.commit?.oid ?? null,
       })),
       ...cursorPage(page.pageInfo.hasNextPage, page.pageInfo.endCursor),
