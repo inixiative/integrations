@@ -22,7 +22,7 @@ type ChorusGrant = {
   readonly resourceId: string;
 };
 
-// why: a Chorus host reconnects 1 s after Kingdom closes its socket, then 2 s after a failed try.
+// why: a Chorus host reconnects 1 s after Kingdom closes its socket.
 const restartWaitMs = 3_000;
 
 const errorText = (error: unknown) => String((error as Error)?.message ?? error).slice(0, 300);
@@ -38,11 +38,9 @@ const isStaleGrantError = (error: unknown) =>
 const isPlatformError = (error: SignetHttpError) =>
   !error.refusal && (error.status === 502 || error.status === 503);
 
-/** A Kingdom restart loses the call: the connection drops, or the platform answers for it. */
+// why: fetch throws a TypeError when the connection drops; a dead local Signet throws a plain Error.
 const isLostInRestart = (error: unknown) =>
-  error instanceof SignetHttpError
-    ? isPlatformError(error)
-    : !(error instanceof ZodError) && !isTimeoutError(error);
+  error instanceof SignetHttpError ? isPlatformError(error) : error instanceof TypeError;
 
 const signetHttpErrorOutcome = <O extends ChorusOperation>(
   error: SignetHttpError,
@@ -202,7 +200,7 @@ export const makeKingdomChorusTransport = ({
       ...held.filter((handle) => handle.signetId !== triedSignetId),
       ...held.filter((handle) => handle.signetId === triedSignetId),
     ];
-    const failures: unknown[] = [];
+    const errors: unknown[] = [];
     for (const handle of ordered) {
       if (signal.aborted)
         return {
@@ -215,13 +213,13 @@ export const makeKingdomChorusTransport = ({
       const description = await describe(handle, signal, timeoutMs, fresh).catch(
         (error: unknown) => {
           descriptions.delete(handle.signetId);
-          failures.push(error);
+          errors.push(error);
         },
       );
       const grant = description && grantIn(handle, description, operation, projectId);
       if (grant) return { grant };
     }
-    if (failures.length) throw failures[0];
+    if (errors.length) throw errors[0];
     return {
       outcome: {
         ok: false,
@@ -300,10 +298,11 @@ export const makeKingdomChorusTransport = ({
       return await ask(operation, call.projectId, input, signal, timeoutMs);
     } catch (error) {
       if (!isLostInRestart(error)) return outcomeOf(error);
-      const deadlineMs = (input.deadlineMs ?? timeoutMs) - (Date.now() - startedAt) - restartWaitMs;
-      if (deadlineMs < chorusMinDeadlineMs) return outcomeOf(error);
+      const remainingMs =
+        (input.deadlineMs ?? timeoutMs) - (Date.now() - startedAt) - restartWaitMs;
+      if (remainingMs < chorusMinDeadlineMs) return outcomeOf(error);
       await new Promise((resolve) => setTimeout(resolve, restartWaitMs));
-      const again = input.deadlineMs === undefined ? input : { ...input, deadlineMs };
+      const again = input.deadlineMs === undefined ? input : { ...input, deadlineMs: remainingMs };
       return ask(operation, call.projectId, again, signal, timeoutMs).catch(outcomeOf);
     }
   };

@@ -594,7 +594,11 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
 
   const callThrough = async (
     failures: Error[],
-    { deadlineMs, timeoutMs = 25_000 }: { deadlineMs?: number; timeoutMs?: number } = {},
+    {
+      deadlineMs,
+      timeoutMs = 25_000,
+      describeFailures = [],
+    }: { deadlineMs?: number; timeoutMs?: number; describeFailures?: Error[] } = {},
   ) => {
     timer = skipWaits();
     const grant = chorusGrant();
@@ -605,7 +609,11 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
       fetchSignets: async () => [
         {
           signetId,
-          describe: async () => descriptionOf(signetId, grant, ['chorus.advise']),
+          describe: async () => {
+            const failure = describeFailures.shift();
+            if (failure) throw failure;
+            return descriptionOf(signetId, grant, ['chorus.advise']);
+          },
           execute: async (request) => {
             deadlines.push(request.input.deadlineMs);
             const failure = failures.shift();
@@ -625,11 +633,19 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
 
   test.each([
     ['the platform answers for it', platform],
+    ['the platform has nothing running yet', new SignetHttpError(503, 'Service Unavailable')],
     ['the connection drops', new TypeError('The socket connection was closed unexpectedly')],
   ])('asks once more when %s', async (_name, failure) => {
     const { outcome, deadlines } = await callThrough([failure]);
     expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
     expect(deadlines).toEqual([undefined, undefined]);
+    expect(waits).toEqual([3_000]);
+  });
+
+  test('asks once more when the grant could not be read', async () => {
+    const { outcome, deadlines } = await callThrough([], { describeFailures: [platform] });
+    expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
+    expect(deadlines).toHaveLength(1);
     expect(waits).toEqual([3_000]);
   });
 
@@ -652,11 +668,11 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
     expect(deadlines[1]).toBeWithin(16_000, 17_001);
   });
 
-  test('a call with no time left is not asked again', async () => {
-    const { outcome, deadlines } = await callThrough([platform], {
-      deadlineMs: 3_500,
-      timeoutMs: 8_500,
-    });
+  test.each([
+    ['its deadline', { deadlineMs: 3_500, timeoutMs: 8_500 }],
+    ['its timeout', { timeoutMs: 3_500 }],
+  ])('a call with no time left before %s is not asked again', async (_name, limits) => {
+    const { outcome, deadlines } = await callThrough([platform], limits);
     expect(outcome).toMatchObject({ ok: false, failure: 'unreachable' });
     expect(deadlines).toHaveLength(1);
     expect(waits).toEqual([]);
@@ -667,7 +683,9 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
     ['host_unavailable', new SignetHttpError(403, 'host_unavailable', 'host_unavailable')],
     ['host_offline', new SignetHttpError(503, 'host_offline', 'host_offline')],
     ['host_timeout', new SignetHttpError(504, 'host_timeout', 'host_timeout')],
-  ])('an answered %s is not asked again', async (_name, failure) => {
+    ['timeout', new DOMException('The operation timed out.', 'TimeoutError')],
+    ['dead local Signet', Error('Signet enrollment idle timeout; enroll this device again')],
+  ])('%s is not asked again', async (_name, failure) => {
     const { outcome, deadlines } = await callThrough([failure]);
     expect(outcome.ok).toBe(false);
     expect(deadlines).toHaveLength(1);
