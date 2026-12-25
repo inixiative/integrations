@@ -147,10 +147,8 @@ describe('an Archive call, gated by json-rules against the grant lens at its ope
   };
 
   test('a search may not filter on a field the lens hides: that would say who carries it', () => {
-    expect(filters('documents.search', { projectId: 'zealot' }, hidesProject)).toBe('not_in_lens');
-    expect(filters('documents.search', { tag: 'route:userevidence' }, hidesTags)).toBe(
-      'not_in_lens',
-    );
+    expect(filters('documents.search', { projectId: 'acme' }, hidesProject)).toBe('not_in_lens');
+    expect(filters('documents.search', { tag: 'route:example' }, hidesTags)).toBe('not_in_lens');
     expect(filters('documents.search', { tag: 'x' }, hidesProject)).toBeNull();
     expect(filters('documents.search', { projectId: 'x', tag: 'y' }, every)).toBeNull();
     expect(conditionOverArchiveCallFilters('documents.search', { query: 'x' })).toBeUndefined();

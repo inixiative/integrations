@@ -63,7 +63,7 @@ const operationSampleInput = (
   if (provider === 'slack') {
     return operationKey === 'messages.replies.read' ? { ts: '1700000000.000100' } : {};
   }
-  if (provider === 'linear') return { issueId: 'ZLT-42' };
+  if (provider === 'linear') return { issueId: 'ACM-42' };
   return {};
 };
 
@@ -316,12 +316,12 @@ describe('integration transports', () => {
   it('uses variables for Linear IDs, enforces team ownership, and keeps API-key authentication provider-specific', async () => {
     const { requests, send } = recording(() =>
       Response.json({
-        data: { issue: { id: 'iss-42', identifier: 'ZLT-42', team: { id: 'resource-123' } } },
+        data: { issue: { id: 'iss-42', identifier: 'ACM-42', team: { id: 'resource-123' } } },
       }),
     );
     await call('linear', 'issues.read', envelope('linear'), send, { method: 'apiKey' });
     expect(requests[0]?.headers.get('authorization')).toBe('private-provider-token');
-    expect(await requests[0]?.json()).toMatchObject({ variables: { id: 'ZLT-42' } });
+    expect(await requests[0]?.json()).toMatchObject({ variables: { id: 'ACM-42' } });
     const wrongTeam = recording(() =>
       Response.json({
         data: { issue: { id: 'iss-99', identifier: 'OTHER-1', team: { id: 'other-team' } } },
