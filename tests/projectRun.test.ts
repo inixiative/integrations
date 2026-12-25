@@ -143,10 +143,19 @@ it.each([
   };
   const account = { ...preference, runtime, authentication: 'subscription' as const };
   const run = await resolveProjectRun(client, { ...request, preferences: [account] });
-  expect(run.isReleased).toBe(false);
+  expect(run.isLoginReleased).toBe(false);
   expect((await run.renew()).secret).toBe(secret);
   await expect(run.releaseSubscription()).rejects.toThrow();
   expect(calls).toEqual(['resolveRun']);
+});
+it.each([
+  'claude',
+  'codex',
+] as const)('refuses a run that would be handed a %s login', async (runtime) => {
+  const client = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
+  const account = { ...preference, runtime, authentication: 'subscription' as const };
+  await expect(resolveProjectRun(client, { ...request, preferences: [account] })).rejects.toThrow();
+  expect(client.calls).toEqual(['resolveRun', 'revokeRun']);
 });
 it('releases an Antigravity login as the refresh token its CLI renews from', async () => {
   const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
@@ -164,7 +173,7 @@ it('releases an Antigravity login as the refresh token its CLI renews from', asy
       action === 'releaseSubscription' ? released : subscription.post(action, body),
   };
   const run = await resolveProjectRun(client, { ...request, preferences: [account] });
-  expect(run.isReleased).toBe(true);
+  expect(run.isLoginReleased).toBe(true);
   expect(await run.releaseSubscription()).toEqual({
     runtime: 'gemini',
     refreshToken: 'refresh',

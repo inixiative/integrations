@@ -90,7 +90,7 @@ export async function resolveProjectRun(
         // why: Kingdom decides, so a login that moves to the proxy needs no new host
         gatewayPath: z.enum([
           gatewayPath(id, runtime),
-          ...(authentication === 'subscription' ? [RELEASE_PATH] : []),
+          ...(authentication === 'subscription' && runtime === 'gemini' ? [RELEASE_PATH] : []),
         ]),
       })
       .refine(
@@ -104,11 +104,11 @@ export async function resolveProjectRun(
       throw new InvalidProjectRun();
     }
     const binding = parsed.data;
-    const isReleased = binding.gatewayPath === RELEASE_PATH;
+    const isLoginReleased = binding.gatewayPath === RELEASE_PATH;
     const deadline = (expiresAt: string | null) =>
       Math.min(Date.parse(binding.expiresAt), expiresAt ? Date.parse(expiresAt) : Infinity);
     const renew = async () => {
-      if (isReleased) throw new InvalidProjectRun();
+      if (isLoginReleased) throw new InvalidProjectRun();
       const token = z
         .object({ secret: z.string().regex(/^kingdom_run_[\w-]{43}$/), expiresAt: future })
         .safeParse(await client.post('renewRun', { bindingId: id }));
@@ -116,7 +116,7 @@ export async function resolveProjectRun(
       return { secret: token.data.secret, expiresAt: deadline(token.data.expiresAt) };
     };
     const releaseSubscription = async () => {
-      if (!isReleased || runtime !== 'gemini') throw new InvalidProjectRun();
+      if (!isLoginReleased) throw new InvalidProjectRun();
       const result = z
         .object({
           bindingId: z.literal(id),
@@ -135,7 +135,7 @@ export async function resolveProjectRun(
         expiresAt: deadline(result.data.expiresAt),
       } as const;
     };
-    return { id, runId, choice, binding, isReleased, revoke, renew, releaseSubscription };
+    return { id, runId, choice, binding, isLoginReleased, revoke, renew, releaseSubscription };
   }
   throw Error('Missing project model preferences');
 }
