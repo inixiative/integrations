@@ -92,6 +92,34 @@ it('checks capacity pairs, service lifetime and the final explicit refusal', asy
     resolveProjectRun(harness({}, failure), { ...request, preferences: [preference] }),
   ).rejects.toThrow(failure);
 });
+it('says a run has ended only when Kingdom refuses the same request', async () => {
+  const client = harness();
+  const asked: unknown[] = [];
+  let answer: () => unknown = () => ({});
+  const run = await resolveProjectRun(
+    {
+      url: client.url,
+      post: async (action, body) => {
+        asked.push(body);
+        return asked.length === 1 ? client.post(action, body) : answer();
+      },
+    },
+    request,
+  );
+  expect(await run.hasEnded()).toBe(false);
+  for (const [error, ended] of [
+    [new SignetHttpError(403), true],
+    [new SignetHttpError(401), true],
+    [new SignetHttpError(503, undefined, 'capacity_unavailable'), false],
+    [new Error('dropped'), false],
+  ] as const) {
+    answer = () => {
+      throw error;
+    };
+    expect(await run.hasEnded()).toBe(ended);
+  }
+  expect(asked).toEqual(Array(6).fill(asked[0]));
+});
 it('checks the released credential against its binding and caps renewed access at the binding expiry', async () => {
   const { url, post } = harness();
   const short = new Date(Date.now() + 30000).toISOString();

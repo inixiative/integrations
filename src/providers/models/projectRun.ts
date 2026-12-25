@@ -136,7 +136,13 @@ export async function resolveProjectRun(
       (isLoginReleased ? releasedLogin() : gatewayToken()).catch((error: unknown) => {
         throw error instanceof z.ZodError ? new InvalidProjectRun() : error;
       });
-    return { id, runId, choice, binding, isLoginReleased, revoke, signIn };
+    /** Whether Kingdom has ended the run: it was revoked, or its login or Signet left the project. After any other failure to ask, no. */
+    const hasEnded = () =>
+      client.post('resolveRun', { runId, selection }).then(
+        () => false,
+        (error: unknown) => error instanceof SignetHttpError && [401, 403].includes(error.status),
+      );
+    return { id, runId, choice, binding, isLoginReleased, revoke, signIn, hasEnded };
   }
   throw Error('Missing project model preferences');
 }
