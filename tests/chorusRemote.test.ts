@@ -387,6 +387,40 @@ describe('makeKingdomChorusTransport', () => {
     expect(describes).toBe(2);
   });
 
+  test('asks the Chorus it is given when a project has two', async () => {
+    const shared = chorusGrant();
+    const personal = { ...chorusGrant(), projectId: shared.projectId };
+    const makeHandle = (grant: typeof shared): SignetAccessHandle => {
+      const signetId = Bun.randomUUIDv7();
+      return {
+        signetId,
+        describe: async () => descriptionOf(signetId, grant, ['chorus.advise']),
+        execute: async (request) => advised(String(request.input.resourceId)),
+      };
+    };
+    const handles = [makeHandle(shared), makeHandle(personal)];
+    const asked = async (resourceId?: string) => {
+      const { transport } = makeKingdomChorusTransport({
+        endpoint: 'kingdom:test',
+        resourceId,
+        fetchSignets: async () => handles,
+      });
+      return transport(
+        'chorus.advise',
+        { projectId: shared.projectId, input: { moment: 'a' } },
+        5_000,
+      );
+    };
+    expect(await asked(personal.resourceId)).toMatchObject({
+      result: { rosterRevision: personal.resourceId },
+    });
+    expect(await asked()).toMatchObject({ result: { rosterRevision: shared.resourceId } });
+    expect(await asked(Bun.randomUUIDv7())).toMatchObject({
+      ok: false,
+      refusal: 'unknown_project',
+    });
+  });
+
   test('no Signet is no_token, and Signets that cannot be loaded are unreachable', async () => {
     const call = (fetchSignets: () => Promise<readonly SignetAccessHandle[]>) =>
       makeKingdomChorusTransport({ endpoint: 'kingdom:test', fetchSignets }).transport(

@@ -109,9 +109,12 @@ const thrownOutcome = <O extends ChorusOperation>(
 
 export const makeKingdomChorusTransport = ({
   endpoint,
+  resourceId,
   fetchSignets,
 }: {
   readonly endpoint: string;
+  /** The Chorus to ask, for a project that has several; without one, the first granted for the project. */
+  readonly resourceId?: string;
   readonly fetchSignets: () => Promise<readonly SignetAccessHandle[]>;
 }): { readonly transport: ChorusTransport; invalidate(): void } => {
   let generation = 0;
@@ -156,7 +159,10 @@ export const makeKingdomChorusTransport = ({
     const resource = description.operations
       .find((described) => described.key === operation)
       ?.resources.find(
-        (candidate) => candidate.kind === chorusResourceKind && candidate.externalId === projectId,
+        (candidate) =>
+          candidate.kind === chorusResourceKind &&
+          candidate.externalId === projectId &&
+          (!resourceId || candidate.id === resourceId),
       );
     return resource && { handle, integrationId: resource.integrationId, resourceId: resource.id };
   };
