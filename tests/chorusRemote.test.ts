@@ -598,7 +598,14 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
       deadlineMs,
       timeoutMs = 25_000,
       describeFailures = [],
-    }: { deadlineMs?: number; timeoutMs?: number; describeFailures?: Error[] } = {},
+      deadSignet,
+    }: {
+      deadlineMs?: number;
+      timeoutMs?: number;
+      describeFailures?: Error[];
+      /** Held before the one that grants, and never answers. */
+      deadSignet?: Error;
+    } = {},
   ) => {
     timer = skipWaits();
     const grant = chorusGrant();
@@ -607,6 +614,15 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
     const { transport } = makeKingdomChorusTransport({
       endpoint: 'kingdom:test',
       fetchSignets: async () => [
+        ...(deadSignet
+          ? [
+              {
+                signetId: Bun.randomUUIDv7(),
+                describe: () => Promise.reject(deadSignet),
+                execute: () => Promise.reject(deadSignet),
+              },
+            ]
+          : []),
         {
           signetId,
           describe: async () => {
@@ -646,6 +662,15 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
     const { outcome, deadlines } = await callThrough([], { describeFailures: [platform] });
     expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
     expect(deadlines).toHaveLength(1);
+    expect(waits).toEqual([3_000]);
+  });
+
+  test('a dead Signet listed first does not hide that the granting one was lost', async () => {
+    const { outcome } = await callThrough([], {
+      describeFailures: [platform],
+      deadSignet: Error('Signet enrollment idle timeout; enroll this device again'),
+    });
+    expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
     expect(waits).toEqual([3_000]);
   });
 

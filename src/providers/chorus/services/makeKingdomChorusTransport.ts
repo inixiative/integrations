@@ -219,7 +219,7 @@ export const makeKingdomChorusTransport = ({
       const grant = description && grantIn(handle, description, operation, projectId);
       if (grant) return { grant };
     }
-    if (errors.length) throw errors[0];
+    if (errors.length) throw errors.find(isLostInRestart) ?? errors[0];
     return {
       outcome: {
         ok: false,
