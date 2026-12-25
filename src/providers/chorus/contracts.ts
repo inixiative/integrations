@@ -27,6 +27,8 @@ export const chorusAnswerTextLimit = 20_000;
 export const chorusDomainCountLimit = 200;
 export const chorusMinDeadlineMs = 1_000;
 export const chorusMaxDeadlineMs = 180_000;
+// why: no maximum, because a host on an older contract would refuse every question once it is raised.
+const chorusDeadlineSchema = z.number().int().min(chorusMinDeadlineMs);
 
 export const chorusThreadKnowledgeSchema = z
   .record(chorusDomainIdSchema, z.string().max(chorusKnowledgeLimit))
@@ -94,7 +96,7 @@ const sharedAdviceInput = {
   threadState: z.string().max(chorusContextLimit).optional(),
   threadKnowledge: chorusThreadKnowledgeSchema.optional(),
   domains: z.array(chorusDomainIdSchema).min(1).max(chorusDomainCountLimit).optional(),
-  deadlineMs: z.number().int().min(chorusMinDeadlineMs).max(chorusMaxDeadlineMs).optional(),
+  deadlineMs: chorusDeadlineSchema.optional(),
   rosterRevision: z.string().min(1).max(128).optional(),
 };
 
@@ -109,7 +111,7 @@ export const chorusInputSchemas = {
     threadState: z.string().max(chorusContextLimit).optional(),
     threadKnowledge: chorusThreadKnowledgeSchema.optional(),
     domains: z.array(chorusDomainIdSchema).min(1).max(chorusDomainCountLimit).optional(),
-    deadlineMs: z.number().int().min(chorusMinDeadlineMs).max(chorusMaxDeadlineMs).optional(),
+    deadlineMs: chorusDeadlineSchema.optional(),
     rosterRevision: z.string().min(1).max(128).optional(),
   }),
   'chorus.brief': z.strictObject(sharedAdviceInput),
@@ -128,7 +130,7 @@ export const chorusInputSchemas = {
     threadState: z.string().max(chorusContextLimit).optional(),
     threadKnowledge: chorusThreadKnowledgeSchema.optional(),
     domains: z.array(chorusDomainIdSchema).min(1).max(chorusDomainCountLimit).optional(),
-    deadlineMs: z.number().int().min(chorusMinDeadlineMs).max(chorusMaxDeadlineMs).optional(),
+    deadlineMs: chorusDeadlineSchema.optional(),
     rosterRevision: z.string().min(1).max(128).optional(),
   }),
   'chorus.conventions': z.strictObject({
