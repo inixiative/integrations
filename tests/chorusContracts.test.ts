@@ -15,6 +15,7 @@ import type { ServerWebSocket } from 'bun';
 import {
   chorusDomainIdSchema,
   chorusInputSchemas,
+  chorusMaxDeadlineMs,
   chorusOperationNames,
   chorusOperationSchema,
   chorusRelayedOperations,
@@ -162,12 +163,11 @@ test('chorus schemas bound domain ids, threadKnowledge size, deadlines, and outc
   expect(chorusDomainIdSchema.safeParse('../etc').success).toBe(false);
   expect(chorusDomainIdSchema.safeParse('.hidden').success).toBe(false);
   expect(chorusDomainIdSchema.safeParse('a..b').success).toBe(false);
-  expect(
-    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 180_000 }).success,
-  ).toBe(true);
-  expect(
-    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs: 180_001 }).success,
-  ).toBe(false);
+  const canWait = (deadlineMs: number) =>
+    chorusInputSchemas['chorus.advise'].safeParse({ moment: 'x', deadlineMs }).success;
+  expect(canWait(999)).toBe(false);
+  // The host answers within its own limit, so a longer wait than it knows is not a refusal.
+  expect(canWait(chorusMaxDeadlineMs * 10)).toBe(true);
 
   const exactMaxDomains: Record<string, string> = {};
   for (let i = 0; i < 200; i++) exactMaxDomains[`domain-${i}`] = 'note';
