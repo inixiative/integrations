@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -253,7 +253,7 @@ describe('makeKingdomChorusTransport', () => {
     const grant = chorusGrant();
     const signetId = Bun.randomUUIDv7();
     let describes = 0;
-    let next: 'warming' | 'offline' | 'timeout' | 'off contract' | 'answer' = 'warming';
+    let next: 'warming' | 'timeout' | 'off contract' | 'answer' = 'warming';
     const handle: SignetAccessHandle = {
       signetId,
       describe: async () => {
@@ -268,7 +268,6 @@ describe('makeKingdomChorusTransport', () => {
             'chorus_warming',
             'Warming up',
           );
-        if (next === 'offline') throw new SignetHttpError(503, 'host_offline', 'host_offline');
         if (next === 'timeout')
           throw new SignetHttpError(504, 'host_timeout; execution x', 'host_timeout');
         if (next === 'off contract')
@@ -290,27 +289,21 @@ describe('makeKingdomChorusTransport', () => {
       refusal: 'chorus_warming',
       message: 'Warming up',
     });
-    next = 'offline';
-    expect(await call('b')).toEqual({
-      ok: false,
-      refusal: 'chorus_unavailable',
-      message: 'host_offline',
-    });
     next = 'timeout';
-    expect(await call('c')).toMatchObject({ ok: false, failure: 'timeout' });
+    expect(await call('b')).toMatchObject({ ok: false, failure: 'timeout' });
     next = 'off contract';
-    expect(await call('d')).toMatchObject({ ok: false, failure: 'invalid_response' });
+    expect(await call('c')).toMatchObject({ ok: false, failure: 'invalid_response' });
 
     next = 'answer';
     const describesBefore = describes;
     grant.resourceId = Bun.randomUUIDv7();
-    expect(await call('e')).toEqual({
+    expect(await call('d')).toEqual({
       ok: true,
       result: { rosterRevision: 'rev-rotated', contributions: [], elapsedMs: 5 },
     });
     expect(describes).toBe(describesBefore + 1);
 
-    expect(await call('f', Bun.randomUUIDv7())).toMatchObject({
+    expect(await call('e', Bun.randomUUIDv7())).toMatchObject({
       ok: false,
       refusal: 'unknown_project',
     });
@@ -428,59 +421,66 @@ describe('makeKingdomChorusTransport', () => {
     const credentialFile = join(directory, `signet-${signetId}.json`);
     const nonce = 'N'.repeat(43);
     let warming = false;
+    let restarting = false;
 
-    const kingdom = Bun.serve({
-      hostname: '127.0.0.1',
-      port: 0,
-      async fetch(request) {
-        const { origin, pathname } = new URL(request.url);
-        if (pathname === '/api/v1/access/nonce') return Response.json({ data: { nonce } });
-        if (request.headers.get('authorization') !== `DPoP ${accessToken}`)
-          return new Response('Unauthorized', { status: 401 });
-        const proof = await verifySignetProof({
-          proof: request.headers.get('dpop') ?? '',
-          url: `${origin}${pathname}`,
-          method: 'POST',
-          now: new Date(),
-          token: accessToken,
+    const serve = (port: number): Bun.Server<undefined> =>
+      Bun.serve({ hostname: '127.0.0.1', port, fetch: answer });
+    const answer = async (request: Request) => {
+      const { origin, pathname } = new URL(request.url);
+      if (pathname === '/api/v1/access/nonce') return Response.json({ data: { nonce } });
+      if (request.headers.get('authorization') !== `DPoP ${accessToken}`)
+        return new Response('Unauthorized', { status: 401 });
+      const proof = await verifySignetProof({
+        proof: request.headers.get('dpop') ?? '',
+        url: `${origin}${pathname}`,
+        method: 'POST',
+        now: new Date(),
+        token: accessToken,
+      });
+      if (proof.nonce !== nonce) return new Response('Bad nonce', { status: 401 });
+      if (pathname === '/api/v1/access/describe') {
+        const { dropped: _dropped, ...described } = descriptionOf(signetId, grant, [
+          'chorus.conventions',
+        ]);
+        return Response.json({ data: described });
+      }
+      if (pathname !== '/api/v1/access/execute') return new Response('Not found', { status: 404 });
+      const body = (await request.json()) as {
+        integrationId: string;
+        input: { resourceId: string; domain: string };
+      };
+      expect(body.integrationId).toBe(grant.integrationId);
+      expect(body.input.resourceId).toBe(grant.resourceId);
+      if (restarting) {
+        restarting = false;
+        const port = Number(kingdom.port);
+        void kingdom.stop(true).then(() => {
+          kingdom = serve(port);
         });
-        if (proof.nonce !== nonce) return new Response('Bad nonce', { status: 401 });
-        if (pathname === '/api/v1/access/describe') {
-          const { dropped: _dropped, ...described } = descriptionOf(signetId, grant, [
-            'chorus.conventions',
-          ]);
-          return Response.json({ data: described });
-        }
-        if (pathname !== '/api/v1/access/execute')
-          return new Response('Not found', { status: 404 });
-        const body = (await request.json()) as {
-          integrationId: string;
-          input: { resourceId: string; domain: string };
-        };
-        expect(body.integrationId).toBe(grant.integrationId);
-        expect(body.input.resourceId).toBe(grant.resourceId);
-        if (warming)
-          return Response.json(
-            {
-              message: 'chorus_warming; execution exec-1',
-              details: [{ code: 'chorus_warming', message: 'Chorus host is warming' }],
-            },
-            { status: 503 },
-          );
-        return Response.json({
-          data: {
-            executionId: Bun.randomUUIDv7(),
-            result: {
-              domain: body.input.domain,
-              found: true,
-              title: 'Authentication',
-              summary: 'Use requireAuth.',
-              rosterRevision: 'rev-1',
-            },
+        return new Promise<Response>(() => {});
+      }
+      if (warming)
+        return Response.json(
+          {
+            message: 'chorus_warming; execution exec-1',
+            details: [{ code: 'chorus_warming', message: 'Chorus host is warming' }],
           },
-        });
-      },
-    });
+          { status: 503 },
+        );
+      return Response.json({
+        data: {
+          executionId: Bun.randomUUIDv7(),
+          result: {
+            domain: body.input.domain,
+            found: true,
+            title: 'Authentication',
+            summary: 'Use requireAuth.',
+            rosterRevision: 'rev-1',
+          },
+        },
+      });
+    };
+    let kingdom = serve(0);
 
     try {
       const origin = `http://127.0.0.1:${kingdom.port}`;
@@ -527,9 +527,124 @@ describe('makeKingdomChorusTransport', () => {
         refusal: 'chorus_warming',
         message: 'Chorus host is warming',
       });
+
+      warming = false;
+      restarting = true;
+      expect(await remote.call('chorus.conventions', { domain: 'auth' })).toMatchObject({
+        ok: true,
+        result: { rosterRevision: 'rev-1' },
+      });
+      expect(restarting).toBe(false);
     } finally {
       await kingdom.stop(true);
       rmSync(directory, { recursive: true, force: true });
     }
+  }, 15_000);
+});
+
+describe('makeKingdomChorusTransport when Kingdom restarts', () => {
+  const waits: number[] = [];
+  const skipWaits = () =>
+    spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms: number) => {
+      waits.push(ms);
+      queueMicrotask(run);
+    }) as unknown as typeof setTimeout);
+  let timer: ReturnType<typeof skipWaits> | undefined;
+
+  afterEach(() => {
+    timer?.mockRestore();
+    waits.length = 0;
+  });
+
+  const offline = new SignetHttpError(503, 'host_offline', 'host_offline');
+  const platform = new SignetHttpError(502, 'Application failed to respond');
+
+  const callThrough = async (
+    failures: Error[],
+    { deadlineMs, timeoutMs = 25_000 }: { deadlineMs?: number; timeoutMs?: number } = {},
+  ) => {
+    timer = skipWaits();
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    const deadlines: unknown[] = [];
+    const { transport } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      fetchSignets: async () => [
+        {
+          signetId,
+          describe: async () => descriptionOf(signetId, grant, ['chorus.advise']),
+          execute: async (request) => {
+            deadlines.push(request.input.deadlineMs);
+            const failure = failures.shift();
+            if (failure) throw failure;
+            return advised('rev-back');
+          },
+        },
+      ],
+    });
+    const outcome = await transport(
+      'chorus.advise',
+      { projectId: grant.projectId, input: { moment: 'a', deadlineMs } },
+      timeoutMs,
+    );
+    return { outcome, deadlines };
+  };
+
+  test.each([
+    ['the platform answers for it', platform],
+    ['the connection drops', new TypeError('The socket connection was closed unexpectedly')],
+    ['the host has yet to reconnect', offline],
+  ])('asks once more when %s', async (_name, failure) => {
+    const { outcome, deadlines } = await callThrough([failure]);
+    expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
+    expect(deadlines).toEqual([undefined, undefined]);
+    expect(waits).toEqual([3_000]);
+  });
+
+  test('asks no third time, and says Kingdom did not answer', async () => {
+    const { outcome, deadlines } = await callThrough([platform, platform]);
+    expect(outcome).toEqual({
+      ok: false,
+      failure: 'unreachable',
+      message: 'Kingdom at kingdom:test did not answer (502)',
+    });
+    expect(deadlines).toHaveLength(2);
+  });
+
+  test('a host that stays offline is unavailable', async () => {
+    expect((await callThrough([platform, offline])).outcome).toEqual({
+      ok: false,
+      refusal: 'chorus_unavailable',
+      message: 'host_offline',
+    });
+  });
+
+  test('the second ask keeps the call’s own deadline', async () => {
+    const { outcome, deadlines } = await callThrough([platform], {
+      deadlineMs: 20_000,
+    });
+    expect(outcome).toMatchObject({ ok: true });
+    expect(deadlines[0]).toBe(20_000);
+    expect(deadlines[1]).toBeWithin(16_000, 17_001);
+  });
+
+  test('a call with no time left is not asked again', async () => {
+    const { outcome, deadlines } = await callThrough([platform], {
+      deadlineMs: 3_500,
+      timeoutMs: 8_500,
+    });
+    expect(outcome).toMatchObject({ ok: false, failure: 'unreachable' });
+    expect(deadlines).toHaveLength(1);
+    expect(waits).toEqual([]);
+  });
+
+  test.each([
+    ['chorus_warming', new SignetHttpError(503, 'chorus_warming', 'chorus_warming')],
+    ['host_unavailable', new SignetHttpError(403, 'host_unavailable', 'host_unavailable')],
+    ['host_timeout', new SignetHttpError(504, 'host_timeout', 'host_timeout')],
+  ])('an answered %s is not asked again', async (_name, failure) => {
+    const { outcome, deadlines } = await callThrough([failure]);
+    expect(outcome.ok).toBe(false);
+    expect(deadlines).toHaveLength(1);
   });
 });
