@@ -14,20 +14,19 @@ export type ProjectRunPreference = z.infer<typeof modelPreferenceSchema> & {
   resources?: readonly { id: string; integrationId: string }[];
 };
 
-type RunAccess = { runtime: SubscriptionRuntime; authentication: 'subscription' | 'api-key' };
+const RELEASE_PATH = '/api/v1/access/releaseSubscription';
+const gatewayPath = (id: string, runtime: SubscriptionRuntime) =>
+  `/api/v1/access/gateway/${id}${runtime === 'codex' ? '/v1' : ''}`;
 
-/** A run calls through the gateway, except on a subscription that can't go through a proxy yet. */
-const isReleased = ({ runtime, authentication }: RunAccess) =>
-  authentication === 'subscription' && !subscriptionEndpoints[runtime];
-
+/** Where Kingdom sends a run: through its gateway, except on a subscription that can't go through a proxy yet. */
 export const runGatewayPath = (
   id: string,
   runtime: SubscriptionRuntime,
   authentication: 'subscription' | 'api-key',
 ) =>
-  isReleased({ runtime, authentication })
-    ? '/api/v1/access/releaseSubscription'
-    : `/api/v1/access/gateway/${id}${runtime === 'codex' ? '/v1' : ''}`;
+  authentication === 'subscription' && !subscriptionEndpoints[runtime]
+    ? RELEASE_PATH
+    : gatewayPath(id, runtime);
 
 /** Resolve once per operation. Only a confirmed refusal before dispatch can advance a preference. */
 export async function resolveProjectRun(
@@ -88,7 +87,11 @@ export async function resolveProjectRun(
         effort: z.literal(effort),
         authentication: z.literal(authentication),
         expiresAt: future,
-        gatewayPath: z.literal(runGatewayPath(id, runtime, authentication)),
+        // why: Kingdom decides, so a login that moves to the proxy needs no new host
+        gatewayPath: z.enum([
+          gatewayPath(id, runtime),
+          ...(authentication === 'subscription' ? [RELEASE_PATH] : []),
+        ]),
       })
       .refine(
         (b) =>
@@ -101,10 +104,11 @@ export async function resolveProjectRun(
       throw new InvalidProjectRun();
     }
     const binding = parsed.data;
+    const isReleased = binding.gatewayPath === RELEASE_PATH;
     const deadline = (expiresAt: string | null) =>
       Math.min(Date.parse(binding.expiresAt), expiresAt ? Date.parse(expiresAt) : Infinity);
     const renew = async () => {
-      if (isReleased(choice)) throw new InvalidProjectRun();
+      if (isReleased) throw new InvalidProjectRun();
       const token = z
         .object({ secret: z.string().regex(/^kingdom_run_[\w-]{43}$/), expiresAt: future })
         .safeParse(await client.post('renewRun', { bindingId: id }));
@@ -112,7 +116,7 @@ export async function resolveProjectRun(
       return { secret: token.data.secret, expiresAt: deadline(token.data.expiresAt) };
     };
     const releaseSubscription = async () => {
-      if (!isReleased(choice)) throw new InvalidProjectRun();
+      if (!isReleased || runtime !== 'gemini') throw new InvalidProjectRun();
       const result = z
         .object({
           bindingId: z.literal(id),
@@ -131,7 +135,7 @@ export async function resolveProjectRun(
         expiresAt: deadline(result.data.expiresAt),
       } as const;
     };
-    return { id, runId, choice, binding, revoke, renew, releaseSubscription };
+    return { id, runId, choice, binding, isReleased, revoke, renew, releaseSubscription };
   }
   throw Error('Missing project model preferences');
 }

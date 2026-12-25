@@ -68,6 +68,7 @@ it('refuses a foreign run without revoking it, and revokes a known run on a mism
   for (const changes of [
     { model: 'other' },
     { gatewayPath: '/wrong' },
+    { gatewayPath: '/api/v1/access/releaseSubscription' },
     { integrationId: Bun.randomUUIDv7() },
     { expiresAt: new Date().toISOString() },
   ]) {
@@ -130,6 +131,7 @@ it('checks the released credential against its binding and caps renewed access a
 it.each([
   ['claude', ''],
   ['codex', '/v1'],
+  ['gemini', ''],
 ] as const)('gives a %s subscription run a token for the gateway, and never its login', async (runtime, version) => {
   const { post, calls } = harness({ gatewayPath: `/api/v1/access/gateway/${id}${version}` });
   const secret = 'kingdom_run_' + 'x'.repeat(43);
@@ -141,6 +143,7 @@ it.each([
   };
   const account = { ...preference, runtime, authentication: 'subscription' as const };
   const run = await resolveProjectRun(client, { ...request, preferences: [account] });
+  expect(run.isReleased).toBe(false);
   expect((await run.renew()).secret).toBe(secret);
   await expect(run.releaseSubscription()).rejects.toThrow();
   expect(calls).toEqual(['resolveRun']);
@@ -161,6 +164,7 @@ it('releases an Antigravity login as the refresh token its CLI renews from', asy
       action === 'releaseSubscription' ? released : subscription.post(action, body),
   };
   const run = await resolveProjectRun(client, { ...request, preferences: [account] });
+  expect(run.isReleased).toBe(true);
   expect(await run.releaseSubscription()).toEqual({
     runtime: 'gemini',
     refreshToken: 'refresh',
