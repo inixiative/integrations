@@ -93,7 +93,7 @@ export const repositoryFilePathSchema = z
 const gitFileChangeSchema = z.strictObject({
   path: repositoryFilePathSchema,
   /** UTF-8 file content to write, or `null` to delete the path from the branch. */
-  content: z.string().max(120_000).nullable(),
+  content: z.string().nullable(),
 });
 const gitFileChangesSchema = z
   .array(gitFileChangeSchema)

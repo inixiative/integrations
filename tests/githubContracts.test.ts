@@ -170,6 +170,13 @@ describe('the GitHub repository contract', () => {
         changes: [{ path: 'docs/a.md', content: 'x' }],
       }).success,
     ).toBe(false);
+    const oneFileOf = (characters: number) =>
+      githubInputSchemas['commits.create'].safeParse({
+        ...baseCommit,
+        changes: [{ path: 'docs/big.md', content: 'x'.repeat(characters) }],
+      }).success;
+    expect(oneFileOf(512_000)).toBe(true);
+    expect(oneFileOf(512_001)).toBe(false);
     expect(
       githubInputSchemas['commits.create'].safeParse({
         ...baseCommit,

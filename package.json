@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/integrations",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Typed provider catalog of single-request API operations, integration families, resource schemas, webhook verifiers, event normalizers, and credential renewal.",
   "type": "module",
   "main": "src/index.ts",
