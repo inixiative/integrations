@@ -105,15 +105,17 @@ it('checks the released credential against its binding and caps renewed access a
   );
   expect((await api.renew()).expiresAt).toBe(Date.parse(short));
   const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
-  const account = { ...preference, authentication: 'subscription' as const };
+  const account = {
+    ...preference,
+    runtime: 'gemini' as const,
+    authentication: 'subscription' as const,
+  };
   const identity = {
     bindingId: id,
     capacityId,
     integrationId,
-    runtime: 'codex',
-    accessToken: 'access',
-    idToken: 'identity',
-    accountId: 'account',
+    runtime: 'gemini',
+    accessToken: 'refresh',
     expiresAt: null,
   };
   const client = {
@@ -124,6 +126,24 @@ it('checks the released credential against its binding and caps renewed access a
   expect((await run.releaseSubscription()).expiresAt).toBe(Date.parse(run.binding.expiresAt));
   identity.integrationId = Bun.randomUUIDv7();
   await expect(run.releaseSubscription()).rejects.toThrow();
+});
+it.each([
+  ['claude', ''],
+  ['codex', '/v1'],
+] as const)('gives a %s subscription run a token for the gateway, and never its login', async (runtime, version) => {
+  const { post, calls } = harness({ gatewayPath: `/api/v1/access/gateway/${id}${version}` });
+  const secret = 'kingdom_run_' + 'x'.repeat(43);
+  const client = {
+    post: async (action: string, body: unknown) =>
+      action === 'renewRun'
+        ? { secret, expiresAt: new Date(Date.now() + 30000).toISOString() }
+        : post(action, body),
+  };
+  const account = { ...preference, runtime, authentication: 'subscription' as const };
+  const run = await resolveProjectRun(client, { ...request, preferences: [account] });
+  expect((await run.renew()).secret).toBe(secret);
+  await expect(run.releaseSubscription()).rejects.toThrow();
+  expect(calls).toEqual(['resolveRun']);
 });
 it('releases an Antigravity login as the refresh token its CLI renews from', async () => {
   const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
@@ -146,4 +166,5 @@ it('releases an Antigravity login as the refresh token its CLI renews from', asy
     refreshToken: 'refresh',
     expiresAt: Date.parse(run.binding.expiresAt),
   });
+  await expect(run.renew()).rejects.toThrow();
 });
