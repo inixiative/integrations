@@ -38,10 +38,10 @@ const isStaleGrantError = (error: unknown) =>
 const isPlatformError = (error: SignetHttpError) =>
   !error.refusal && (error.status === 502 || error.status === 503);
 
-/** A Kingdom restart loses the call: the connection drops, the platform answers for it, or the host has yet to reconnect. */
+/** A Kingdom restart loses the call: the connection drops, or the platform answers for it. */
 const isLostInRestart = (error: unknown) =>
   error instanceof SignetHttpError
-    ? isPlatformError(error) || error.refusal === 'host_offline'
+    ? isPlatformError(error)
     : !(error instanceof ZodError) && !isTimeoutError(error);
 
 const signetHttpErrorOutcome = <O extends ChorusOperation>(

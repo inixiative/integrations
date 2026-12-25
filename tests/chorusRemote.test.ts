@@ -556,7 +556,6 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
     waits.length = 0;
   });
 
-  const offline = new SignetHttpError(503, 'host_offline', 'host_offline');
   const platform = new SignetHttpError(502, 'Application failed to respond');
 
   const callThrough = async (
@@ -593,7 +592,6 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
   test.each([
     ['the platform answers for it', platform],
     ['the connection drops', new TypeError('The socket connection was closed unexpectedly')],
-    ['the host has yet to reconnect', offline],
   ])('asks once more when %s', async (_name, failure) => {
     const { outcome, deadlines } = await callThrough([failure]);
     expect(outcome).toMatchObject({ ok: true, result: { rosterRevision: 'rev-back' } });
@@ -609,14 +607,6 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
       message: 'Kingdom at kingdom:test did not answer (502)',
     });
     expect(deadlines).toHaveLength(2);
-  });
-
-  test('a host that stays offline is unavailable', async () => {
-    expect((await callThrough([platform, offline])).outcome).toEqual({
-      ok: false,
-      refusal: 'chorus_unavailable',
-      message: 'host_offline',
-    });
   });
 
   test('the second ask keeps the call’s own deadline', async () => {
@@ -641,6 +631,7 @@ describe('makeKingdomChorusTransport when Kingdom restarts', () => {
   test.each([
     ['chorus_warming', new SignetHttpError(503, 'chorus_warming', 'chorus_warming')],
     ['host_unavailable', new SignetHttpError(403, 'host_unavailable', 'host_unavailable')],
+    ['host_offline', new SignetHttpError(503, 'host_offline', 'host_offline')],
     ['host_timeout', new SignetHttpError(504, 'host_timeout', 'host_timeout')],
   ])('an answered %s is not asked again', async (_name, failure) => {
     const { outcome, deadlines } = await callThrough([failure]);
