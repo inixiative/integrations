@@ -8,6 +8,7 @@ import type { ChorusCallOutcome } from '../chorusCallOutcome';
 import type { ChorusTransport } from '../chorusTransport';
 import {
   type ChorusOperation,
+  chorusMinDeadlineMs,
   chorusRefusalSchema,
   chorusRelayedOperations,
   chorusResourceKind,
@@ -21,6 +22,9 @@ type ChorusGrant = {
   readonly resourceId: string;
 };
 
+// why: a Chorus host reconnects 1 s after Kingdom closes its socket.
+const restartWaitMs = 3_000;
+
 const errorText = (error: unknown) => String((error as Error)?.message ?? error).slice(0, 300);
 
 const isTimeoutError = (error: unknown) =>
@@ -31,10 +35,24 @@ const isStaleGrantError = (error: unknown) =>
   (error.status === 401 || error.status === 403) &&
   !error.refusal;
 
+const isPlatformError = (error: SignetHttpError) =>
+  !error.refusal && (error.status === 502 || error.status === 503);
+
+// why: fetch throws a TypeError when the connection drops; a dead local Signet throws a plain Error.
+const isLostInRestart = (error: unknown) =>
+  error instanceof SignetHttpError ? isPlatformError(error) : error instanceof TypeError;
+
 const signetHttpErrorOutcome = <O extends ChorusOperation>(
   error: SignetHttpError,
+  endpoint: string,
   timeoutMs: number,
 ): ChorusCallOutcome<O> => {
+  if (isPlatformError(error))
+    return {
+      ok: false,
+      failure: 'unreachable',
+      message: `Kingdom at ${endpoint} did not answer (${error.status})`,
+    };
   if (error.refusal === 'host_timeout' || error.status === 504)
     return {
       ok: false,
@@ -64,7 +82,7 @@ const thrownOutcome = <O extends ChorusOperation>(
   endpoint: string,
   timeoutMs: number,
 ): ChorusCallOutcome<O> => {
-  if (error instanceof SignetHttpError) return signetHttpErrorOutcome(error, timeoutMs);
+  if (error instanceof SignetHttpError) return signetHttpErrorOutcome(error, endpoint, timeoutMs);
   if (error instanceof ZodError)
     return {
       ok: false,
@@ -89,9 +107,12 @@ const thrownOutcome = <O extends ChorusOperation>(
 
 export const makeKingdomChorusTransport = ({
   endpoint,
+  resourceId,
   fetchSignets,
 }: {
   readonly endpoint: string;
+  /** The Chorus to ask, for a project that has several; without one, the first granted for the project. */
+  readonly resourceId?: string;
   readonly fetchSignets: () => Promise<readonly SignetAccessHandle[]>;
 }): { readonly transport: ChorusTransport; invalidate(): void } => {
   let generation = 0;
@@ -136,7 +157,10 @@ export const makeKingdomChorusTransport = ({
     const resource = description.operations
       .find((described) => described.key === operation)
       ?.resources.find(
-        (candidate) => candidate.kind === chorusResourceKind && candidate.externalId === projectId,
+        (candidate) =>
+          candidate.kind === chorusResourceKind &&
+          candidate.externalId === projectId &&
+          (!resourceId || candidate.id === resourceId),
       );
     return resource && { handle, integrationId: resource.integrationId, resourceId: resource.id };
   };
@@ -176,7 +200,7 @@ export const makeKingdomChorusTransport = ({
       ...held.filter((handle) => handle.signetId !== triedSignetId),
       ...held.filter((handle) => handle.signetId === triedSignetId),
     ];
-    let firstFailure: ChorusCallOutcome<O> | undefined;
+    const errors: unknown[] = [];
     for (const handle of ordered) {
       if (signal.aborted)
         return {
@@ -189,14 +213,15 @@ export const makeKingdomChorusTransport = ({
       const description = await describe(handle, signal, timeoutMs, fresh).catch(
         (error: unknown) => {
           descriptions.delete(handle.signetId);
-          firstFailure ??= thrownOutcome<O>(error, endpoint, timeoutMs);
+          errors.push(error);
         },
       );
       const grant = description && grantIn(handle, description, operation, projectId);
       if (grant) return { grant };
     }
+    if (errors.length) throw errors.find(isLostInRestart) ?? errors[0];
     return {
-      outcome: firstFailure ?? {
+      outcome: {
         ok: false,
         refusal: 'unknown_project',
         message: `No Kingdom Chorus grant for ${operation} on project ${projectId}`,
@@ -230,21 +255,25 @@ export const makeKingdomChorusTransport = ({
     return { ok: true, result: parsed.data } as ChorusCallOutcome<O>;
   };
 
-  const transport: ChorusTransport = async (operation, call, timeoutMs) => {
-    const signal = AbortSignal.timeout(timeoutMs);
-    const input = call.input as Record<string, unknown>;
-    const found = await fetchChorusGrant(operation, call.projectId, signal, timeoutMs, false);
+  const ask = async <O extends ChorusOperation>(
+    operation: O,
+    projectId: string,
+    input: Record<string, unknown>,
+    signal: AbortSignal,
+    timeoutMs: number,
+  ): Promise<ChorusCallOutcome<O>> => {
+    const found = await fetchChorusGrant(operation, projectId, signal, timeoutMs, false);
     if ('outcome' in found) return found.outcome;
     try {
       return await execute(found.grant, operation, input, signal, timeoutMs);
     } catch (error) {
-      if (!isStaleGrantError(error)) return thrownOutcome(error, endpoint, timeoutMs);
+      if (!isStaleGrantError(error)) throw error;
     }
     const staleSignetId = found.grant.handle.signetId;
     descriptions.delete(staleSignetId);
     const refound = await fetchChorusGrant(
       operation,
-      call.projectId,
+      projectId,
       signal,
       timeoutMs,
       true,
@@ -255,7 +284,26 @@ export const makeKingdomChorusTransport = ({
       return await execute(refound.grant, operation, input, signal, timeoutMs);
     } catch (error) {
       if (isStaleGrantError(error)) descriptions.delete(refound.grant.handle.signetId);
-      return thrownOutcome(error, endpoint, timeoutMs);
+      throw error;
+    }
+  };
+
+  const transport: ChorusTransport = async (operation, call, timeoutMs) => {
+    const startedAt = Date.now();
+    const signal = AbortSignal.timeout(timeoutMs);
+    const input = call.input as Record<string, unknown> & { deadlineMs?: number };
+    const outcomeOf = (error: unknown) =>
+      thrownOutcome<typeof operation>(error, endpoint, timeoutMs);
+    try {
+      return await ask(operation, call.projectId, input, signal, timeoutMs);
+    } catch (error) {
+      if (!isLostInRestart(error)) return outcomeOf(error);
+      const remainingMs =
+        (input.deadlineMs ?? timeoutMs) - (Date.now() - startedAt) - restartWaitMs;
+      if (remainingMs < chorusMinDeadlineMs) return outcomeOf(error);
+      await new Promise((resolve) => setTimeout(resolve, restartWaitMs));
+      const again = input.deadlineMs === undefined ? input : { ...input, deadlineMs: remainingMs };
+      return ask(operation, call.projectId, again, signal, timeoutMs).catch(outcomeOf);
     }
   };
 
