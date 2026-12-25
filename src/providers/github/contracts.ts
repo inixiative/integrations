@@ -84,8 +84,14 @@ const isSafeRepositoryFilePath = (path: string): boolean => {
   return !isCodeownersPath(segments);
 };
 
+/** A path a call may write: never Git's own files, a workflow, or who must review what. */
+export const repositoryFilePathSchema = z
+  .string()
+  .min(1)
+  .max(512)
+  .refine(isSafeRepositoryFilePath, 'Invalid repository file path');
 const gitFileChangeSchema = z.strictObject({
-  path: z.string().min(1).max(512).refine(isSafeRepositoryFilePath, 'Invalid repository file path'),
+  path: repositoryFilePathSchema,
   /** UTF-8 file content to write, or `null` to delete the path from the branch. */
   content: z.string().max(120_000).nullable(),
 });
@@ -125,6 +131,7 @@ export const githubOperationSchema = z.enum([
   'issues.comments.read',
   'refs.create',
   'commits.create',
+  'branches.update',
   'branches.merge',
   'pulls.create',
   'git.fetchToken.create',
@@ -144,7 +151,8 @@ export const githubOperationNames: Record<GithubOperation, string> = {
   'issues.comments.read': 'Read comments on a repository issue or pull request',
   'refs.create': 'Create a new branch reference',
   'commits.create': 'Commit file changes directly onto a branch',
-  'branches.merge': 'Merge one branch into another',
+  'branches.update': 'Bring a branch up to date with another',
+  'branches.merge': 'Move a branch forward to the last commit of another',
   'pulls.create': 'Open a pull request',
   'git.fetchToken.create': 'Mint a short-lived read-only Git fetch token for this repository',
 };
@@ -186,10 +194,14 @@ export const githubInputSchemas = {
     message: gitCommitMessageSchema,
     changes: gitFileChangesSchema,
   }),
+  'branches.update': z.strictObject({
+    branch: gitBranchNameSchema,
+    from: gitBranchNameSchema,
+  }),
   'branches.merge': z.strictObject({
     head: gitBranchNameSchema,
+    headSha: gitObjectIdSchema,
     base: gitBranchNameSchema,
-    message: gitCommitMessageSchema.optional(),
   }),
   'pulls.create': z.strictObject({
     title: z.string().min(1).max(256),
@@ -229,6 +241,13 @@ export const repositoryCallRowDefinitions = {
           }))
         : [{ branch, path: '' }];
     },
+  },
+  'branches.update': {
+    model: 'RepositoryUpdateCall',
+    fields: ['branch', 'from'] as readonly string[],
+    rows: (input: Record<string, unknown>) => [
+      { branch: String(input.branch ?? ''), from: String(input.from ?? '') },
+    ],
   },
   'branches.merge': {
     model: 'RepositoryMergeCall',

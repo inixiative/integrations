@@ -35,6 +35,7 @@ describe('the GitHub repository contract', () => {
       'issues.comments.read',
       'refs.create',
       'commits.create',
+      'branches.update',
       'branches.merge',
       'pulls.create',
       'git.fetchToken.create',
@@ -189,6 +190,7 @@ describe('the GitHub repository contract', () => {
       RepositoryFileChangeCall: { branch: str, path: str },
       RepositoryPullCall: { head: str, base: str },
       RepositoryMergeCall: { head: str, base: str },
+      RepositoryUpdateCall: { branch: str, from: str },
     };
     const base = createOperationsLens({
       model: 'GithubRepositoryOperation',

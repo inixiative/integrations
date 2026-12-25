@@ -43,14 +43,14 @@ const sent = async (operation: string, value = input) => {
 
 describe('what a merge would bring in', () => {
   const [base, first, side, head] = ['a', 'b', 'c', 'd'].map((letter) => letter.repeat(40));
-  const merge = { ...input, input: { head: 'oracle/docs', base: 'main', message: 'docs: merge' } };
+  const merge = { ...input, input: { head: 'oracle/docs', headSha: head, base: 'main' } };
   const commit = (id = '', ...parents: (string | undefined)[]) => ({
     sha: id,
     parents: parents.map((parent) => ({ sha: parent })),
   });
   const changes = (answer: Record<string, unknown>) => {
-    const { changes: declared } = providerOperation('githubOrganization', 'branches.merge')
-      .definition.meta as NonNullable<ReturnType<typeof providerOperation>['definition']['meta']>;
+    const declared = providerOperation('githubOrganization', 'branches.merge').definition.meta
+      ?.changes;
     if (!declared) throw new Error('a merge declares what it changes');
     expect(declared.operation).toBe('commits.create');
     return declared.fetch(
@@ -59,13 +59,20 @@ describe('what a merge would bring in', () => {
         expect(decodeURIComponent(new URL(request.url).pathname)).toBe(
           '/repos/inixiative/kingdom/compare/main...oracle/docs',
         );
-        return Response.json({ merge_base_commit: { sha: base }, ...answer });
+        return Response.json({
+          behind_by: 0,
+          total_commits: 1,
+          merge_base_commit: { sha: base },
+          commits: [commit(head, base)],
+          files: [{ filename: 'docs/a.md' }],
+          ...answer,
+        });
       }),
       merge,
     );
   };
 
-  it('is a row for every file, both names of a renamed one, and the commit that was read', async () => {
+  it('is a row for every file, and both names of a renamed one', async () => {
     expect(
       await changes({
         total_commits: 3,
@@ -76,30 +83,23 @@ describe('what a merge would bring in', () => {
           { filename: 'docs/b.md', previous_filename: 'src/secret.ts' },
         ],
       }),
-    ).toEqual({
-      rows: ['docs/a.md', 'docs/b.md', 'src/secret.ts'].map((path) => ({
-        branch: 'oracle/docs',
-        path,
-      })),
-      input: { head: head ?? '', base: 'main', message: 'docs: merge' },
-    });
+    ).toEqual(
+      ['docs/a.md', 'docs/b.md', 'src/secret.ts'].map((path) => ({ branch: 'oracle/docs', path })),
+    );
   });
 
-  it('names the commit both branches share when the base already holds the branch', async () => {
-    const { rows, input: sentInput } = await changes({ total_commits: 0, commits: [], files: [] });
-    expect(rows).toEqual([]);
-    expect(sentInput.head).toBe(base);
-  });
-
-  it('refuses a comparison GitHub cut short', async () => {
-    const files = Array.from({ length: 300 }, (_, at) => ({ filename: `docs/${at}.md` }));
-    const commits = [commit(head, base)];
-    await expect(changes({ total_commits: 1, commits, files })).rejects.toThrow(
+  it.each([
+    ['branch_behind_base', { behind_by: 1 }],
+    ['branch_moved', { commits: [commit(side, base)] }],
+    ['branch_moved', { total_commits: 0, commits: [], files: [] }],
+    ['path_not_allowed', { files: [{ filename: 'docs/CODEOWNERS' }] }],
+    [
       'comparison_incomplete',
-    );
-    await expect(changes({ total_commits: 251, commits, files: [] })).rejects.toThrow(
-      'comparison_incomplete',
-    );
+      { files: Array.from({ length: 300 }, (_, at) => ({ filename: `docs/${at}.md` })) },
+    ],
+    ['comparison_incomplete', { total_commits: 251 }],
+  ])('refuses with %s when the files read may not be the files changed: %#', async (code, answer) => {
+    await expect(changes(answer)).rejects.toThrow(code);
   });
 });
 
@@ -552,23 +552,24 @@ describe('GitHub scoped immutable reads', () => {
       url: `https://github.com/inixiative/kingdom/commit/${shaB}`,
     });
 
-    const merge = {
-      ...input,
-      input: { head: 'oracle/docs', base: 'main', message: 'docs: merge' },
-    };
+    const merge = { ...input, input: { head: 'oracle/docs', headSha: shaB, base: 'main' } };
     const merged = await run('branches.merge', merge, async (req) => {
-      expect(req.method).toBe('POST');
-      expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/merges');
-      expect(await req.json()).toEqual({
-        head: 'oracle/docs',
-        base: 'main',
-        commit_message: 'docs: merge',
-      });
-      return Response.json({ sha: shaB }, { status: 201 });
+      expect(req.method).toBe('PATCH');
+      expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/git/refs/heads/main');
+      expect(await req.json()).toEqual({ sha: shaB, force: false });
+      return Response.json({ ref: 'refs/heads/main', object: { sha: shaB } });
     });
-    expect(merged).toEqual({ mergeCommitSha: shaB });
-    const nothingLeft = async () => new Response(null, { status: 204 });
-    await expect(run('branches.merge', merge, nothingLeft)).rejects.toThrow(
+    expect(merged).toEqual({ headSha: shaB });
+
+    const update = { ...input, input: { branch: 'oracle/docs', from: 'main' } };
+    const updated = await run('branches.update', update, async (req) => {
+      expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/merges');
+      expect(await req.json()).toEqual({ base: 'oracle/docs', head: 'main' });
+      return Response.json({ sha: shaC }, { status: 201 });
+    });
+    expect(updated).toEqual({ headSha: shaC });
+    const nothingNew = async () => new Response(null, { status: 204 });
+    await expect(run('branches.update', update, nothingNew)).rejects.toThrow(
       'provider_empty_response',
     );
 
