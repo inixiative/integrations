@@ -219,11 +219,13 @@ export const makeKingdomChorusTransport = ({
       const grant = description && grantIn(handle, description, operation, projectId);
       if (grant) return { grant };
     }
+    // why: Kingdom does not say when a grant it stopped honouring, as for a paused Chorus, counts again.
+    descriptions.clear();
     if (errors.length) throw errors.find(isLostInRestart) ?? errors[0];
     return {
       outcome: {
         ok: false,
-        refusal: 'unknown_project',
+        failure: 'no_grant',
         message: `No Kingdom Chorus grant for ${operation} on project ${projectId}`,
       },
     };
