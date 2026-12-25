@@ -458,6 +458,42 @@ describe('GitHub scoped immutable reads', () => {
       url: `https://github.com/inixiative/kingdom/commit/${shaB}`,
     });
 
+    const merge = {
+      ...input,
+      input: { head: 'oracle/docs', base: 'main', message: 'docs: merge' },
+    };
+    const merged = await run('branches.merge', merge, async (req) => {
+      expect(req.method).toBe('POST');
+      expect(new URL(req.url).pathname).toBe('/repos/inixiative/kingdom/merges');
+      expect(await req.json()).toEqual({
+        head: 'oracle/docs',
+        base: 'main',
+        commit_message: 'docs: merge',
+      });
+      return Response.json({ sha: shaB }, { status: 201 });
+    });
+    expect(merged).toEqual({ mergeCommitSha: shaB });
+    const nothingLeft = async () => new Response(null, { status: 204 });
+    await expect(run('branches.merge', merge, nothingLeft)).rejects.toThrow(
+      'provider_empty_response',
+    );
+
+    const checked = await run(
+      'checks.read',
+      { ...input, input: { objectId: shaA } },
+      async (req) => {
+        expect(new URL(req.url).pathname).toBe(
+          `/repos/inixiative/kingdom/commits/${shaA}/check-runs`,
+        );
+        const run = { id: 1, name: 'check', status: 'completed', conclusion: 'success' };
+        return Response.json({ total_count: 1, check_runs: [run] });
+      },
+    );
+    expect(checked).toEqual({
+      total: 1,
+      checks: [{ name: 'check', status: 'completed', conclusion: 'success' }],
+    });
+
     const createdPull = await run(
       'pulls.create',
       {

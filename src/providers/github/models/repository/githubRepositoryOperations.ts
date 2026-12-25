@@ -3,6 +3,7 @@ import { createGithubCommit } from './createGithubCommit';
 import { createGithubPull } from './createGithubPull';
 import { createGithubRef } from './createGithubRef';
 import { fetchGithubBlob } from './fetchGithubBlob';
+import { fetchGithubChecks } from './fetchGithubChecks';
 import { fetchGithubCommit } from './fetchGithubCommit';
 import { fetchGithubIssue } from './fetchGithubIssue';
 import { fetchGithubIssueComments } from './fetchGithubIssueComments';
@@ -11,11 +12,13 @@ import { fetchGithubPullCommits } from './fetchGithubPullCommits';
 import { fetchGithubPullReviews } from './fetchGithubPullReviews';
 import { fetchGithubPullReviewThreads } from './fetchGithubPullReviewThreads';
 import { fetchGithubTree } from './fetchGithubTree';
+import { mergeGithubBranch } from './mergeGithubBranch';
 
 export const githubRepositoryOperations = defineApiOperations({
   'commits.read': fetchGithubCommit,
   'trees.read': fetchGithubTree,
   'blobs.read': fetchGithubBlob,
+  'checks.read': fetchGithubChecks,
   'pulls.read': fetchGithubPull,
   'pulls.commits.read': fetchGithubPullCommits,
   'pulls.reviews.read': fetchGithubPullReviews,
@@ -24,5 +27,6 @@ export const githubRepositoryOperations = defineApiOperations({
   'issues.comments.read': fetchGithubIssueComments,
   'refs.create': createGithubRef,
   'commits.create': createGithubCommit,
+  'branches.merge': mergeGithubBranch,
   'pulls.create': createGithubPull,
 });
