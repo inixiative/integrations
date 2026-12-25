@@ -154,7 +154,7 @@ Each multi-page list walk is exported as a service under `src/providers/<provide
 
 ## Inference rate limits and cooldowns
 
-`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). A subscription's own windows are read too: Claude's as `five_hour` and `seven_day`, ChatGPT's as `primary` and `secondary`. `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
+`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). A subscription's own windows are read too: Claude's as `five_hour` and `seven_day`, ChatGPT's as `primary` and `secondary`. Go by `windowMinutes` to tell a weekly window from a short one: on some ChatGPT plans `primary` is the weekly limit and there is no other. `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
 
 ```ts
 import { providerCooldown } from '@inixiative/integrations/utils/providerCooldown';

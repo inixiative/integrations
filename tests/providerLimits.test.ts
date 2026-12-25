@@ -65,8 +65,8 @@ describe('readProviderLimits', () => {
       now,
     );
     expect(claude?.windows).toEqual([
-      { id: 'five_hour', usedPercent: 25, resetsAt: 1791468000000 },
-      { id: 'seven_day', usedPercent: 100, resetsAt: null },
+      { id: 'five_hour', usedPercent: 25, resetsAt: 1791468000000, windowMinutes: 300 },
+      { id: 'seven_day', usedPercent: 100, resetsAt: null, windowMinutes: 10_080 },
     ]);
     const codex = readProviderLimits(
       'responses',
@@ -79,6 +79,25 @@ describe('readProviderLimits', () => {
       now,
     );
     expect(codex?.windows).toEqual([{ id: 'primary', usedPercent: 12.5, resetsAt: 1791468000000 }]);
+  });
+
+  test('a ChatGPT plan with only a weekly limit sends it first, and an empty second window', () => {
+    const reading = readProviderLimits(
+      'responses',
+      new Headers({
+        'x-codex-primary-used-percent': '41',
+        'x-codex-primary-reset-at': '1798321815',
+        'x-codex-primary-window-minutes': '10080',
+        'x-codex-secondary-used-percent': '0',
+        'x-codex-secondary-reset-at': '',
+        'x-codex-secondary-window-minutes': '0',
+      }),
+      200,
+      now,
+    );
+    expect(reading?.windows).toEqual([
+      { id: 'primary', usedPercent: 41, resetsAt: 1798321815000, windowMinutes: 10_080 },
+    ]);
   });
 
   test('429 is rate-limited even with no usable limit headers', () => {
