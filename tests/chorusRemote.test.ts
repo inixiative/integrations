@@ -305,7 +305,7 @@ describe('makeKingdomChorusTransport', () => {
 
     expect(await call('e', Bun.randomUUIDv7())).toMatchObject({
       ok: false,
-      refusal: 'unknown_project',
+      failure: 'no_grant',
     });
   });
 
@@ -387,6 +387,32 @@ describe('makeKingdomChorusTransport', () => {
     expect(describes).toBe(2);
   });
 
+  test('a Chorus paused in Kingdom answers again once it is back on', async () => {
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    let isPaused = false;
+    const handle: SignetAccessHandle = {
+      signetId,
+      describe: async () => descriptionOf(signetId, grant, isPaused ? [] : ['chorus.advise']),
+      execute: async () => {
+        if (isPaused) throw new SignetHttpError(403, 'Signet unavailable');
+        return advised('rev-1');
+      },
+    };
+    const { transport } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      fetchSignets: async () => [handle],
+    });
+    const call = () =>
+      transport('chorus.advise', { projectId: grant.projectId, input: { moment: 'a' } }, 5_000);
+
+    expect(await call()).toMatchObject({ ok: true });
+    isPaused = true;
+    expect(await call()).toMatchObject({ ok: false, failure: 'no_grant' });
+    isPaused = false;
+    expect(await call()).toMatchObject({ ok: true });
+  });
+
   test('asks the Chorus it is given when a project has two', async () => {
     const shared = chorusGrant();
     const personal = { ...chorusGrant(), projectId: shared.projectId };
@@ -417,7 +443,7 @@ describe('makeKingdomChorusTransport', () => {
     expect(await asked()).toMatchObject({ result: { rosterRevision: shared.resourceId } });
     expect(await asked(Bun.randomUUIDv7())).toMatchObject({
       ok: false,
-      refusal: 'unknown_project',
+      failure: 'no_grant',
     });
   });
 
