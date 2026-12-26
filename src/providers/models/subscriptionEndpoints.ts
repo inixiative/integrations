@@ -9,4 +9,8 @@ export const subscriptionEndpoints: {
 } = {
   claude: { protocol: 'messages', url: 'https://api.anthropic.com/v1/messages?beta=true' },
   codex: { protocol: 'responses', url: 'https://chatgpt.com/backend-api/codex/responses' },
+  gemini: {
+    protocol: 'generateContent',
+    url: 'https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse',
+  },
 };
