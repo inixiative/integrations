@@ -62,7 +62,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 - `providerHasEvents(provider)` and `isAccountSuppliedByHost(provider)`: indicate whether a provider emits events or binds accounts from the host.
 - `eventResourceKey(provider, event)` (`catalog/integrationEventResource`): maps a normalized `ProviderEvent` back to `{ kind, externalId }` using `isIntegrationKeyedKind` (`account`, `archiveLibrary`, which map to `externalId: event.integrationId`), `eventResourceExternalId` (`githubOrganization` repository ID), or `event.scope`.
 - `providerServesInferenceProtocol(provider, protocol)`: checks `inferenceProtocols` for `'messages' | 'responses' | 'generateContent'`.
-- `refreshTokenRotates(owner)`: returns `false` for `{ integrationFamily: 'google' }` (pass the family, not `gmail` or `drive`), and `true` by default for every other refreshing provider or family.
+- `refreshTokenRotates(owner)`: returns `false` for `{ integrationFamily: 'google' }` (pass the family, not `gmail` or `drive`) and `{ provider: 'gemini' }`, and `true` by default for every other refreshing provider or family.
 
 ## Resource and configuration schemas
 
@@ -133,7 +133,7 @@ Tokens are checked against `credentialSecretSchema.shape.token` (1-16,000 chars,
 
 ### `refreshProviderCredential` and `mintProviderCredential`
 
-- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`). Providers marked `renewedByOwnProgram: true` (`gemini`) delegate to `client.refreshWithOwnProgram(secret)` (throwing `renewal_unsupported` when omitted).
+- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`). Providers marked `renewedByOwnProgram: true` (`gemini`) delegate to `client.refreshWithOwnProgram({ provider, secret })` (throwing `renewal_unsupported` when omitted).
 - **GitHub App installation tokens:** when `secret.clientCredentials` is set (or calling `mintProviderCredential` directly), `providerAppAuth` signs a fresh GitHub App JWT with `githubAppAuth({ appId, privateKey })` and calls `createGithubInstallationToken` for `clientCredentials.subjectId`.
 - **Google OAuth helpers (`src/providers/google/auth/`):** `buildGoogleAuthorizationUrl` builds a PKCE (`S256`) offline consent URL merging `oauthScopes` for the requested Google products (`gmail`, `drive`) plus `openid email`; `verifyGoogleIdToken(idToken, clientId)` validates `iss`, `aud`, `sub`, `email`, and `email_verified === true`.
 

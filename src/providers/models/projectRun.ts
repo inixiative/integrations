@@ -100,14 +100,15 @@ export async function resolveProjectRun(
       throw new InvalidProjectRun();
     }
     const binding = parsed.data;
-    const deadline = (expiresAt: string | null) =>
-      Math.min(Date.parse(binding.expiresAt), expiresAt ? Date.parse(expiresAt) : Infinity);
     const gatewayToken = async () => {
       const { secret, expiresAt } = z
         .object({ secret: z.string().regex(/^kingdom_run_[\w-]{43}$/), expiresAt: future })
         .parse(await client.post('renewRun', { bindingId: id }));
       const gateway = { url: client.url + binding.gatewayPath, token: secret };
-      return { access: { runtime, authentication, gateway }, expiresAt: deadline(expiresAt) };
+      return {
+        access: { runtime, authentication, gateway },
+        expiresAt: Math.min(Date.parse(binding.expiresAt), Date.parse(expiresAt)),
+      };
     };
     /** What the run's agent signs in with. Asking again ends the token it had. */
     const signIn = () =>

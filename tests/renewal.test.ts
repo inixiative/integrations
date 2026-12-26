@@ -183,7 +183,7 @@ describe('OAuth refresh transports', () => {
           throw new Error('must not dispatch');
         },
         refreshWithOwnProgram: async (given) => {
-          expect(given).toEqual(antigravity);
+          expect(given).toEqual({ provider: 'gemini', secret: antigravity });
           return {
             secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
             expiresIn: 3600,
