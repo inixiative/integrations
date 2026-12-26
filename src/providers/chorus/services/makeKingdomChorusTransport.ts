@@ -30,10 +30,18 @@ const errorText = (error: unknown) => String((error as Error)?.message ?? error)
 const isTimeoutError = (error: unknown) =>
   (error as Error)?.name === 'TimeoutError' || (error as Error)?.name === 'AbortError';
 
-const isStaleGrantError = (error: unknown) =>
+type ChorusInput = Record<string, unknown> & { deadlineMs?: number };
+
+const isStaleGrantError = (error: unknown): error is SignetHttpError =>
   error instanceof SignetHttpError &&
-  (error.status === 401 || error.status === 403) &&
-  !error.refusal;
+  (((error.status === 401 || error.status === 403) && !error.refusal) ||
+    error.refusal === 'access_changed');
+
+const inputWithRemainingDeadline = (input: ChorusInput, deadlineAt: number, waitMs = 0) => {
+  const remainingMs = deadlineAt - Date.now() - waitMs;
+  if (remainingMs < chorusMinDeadlineMs) return undefined;
+  return input.deadlineMs === undefined ? input : { ...input, deadlineMs: remainingMs };
+};
 
 const isPlatformError = (error: SignetHttpError) =>
   !error.refusal && (error.status === 502 || error.status === 503);
@@ -260,16 +268,19 @@ export const makeKingdomChorusTransport = ({
   const ask = async <O extends ChorusOperation>(
     operation: O,
     projectId: string,
-    input: Record<string, unknown>,
+    input: ChorusInput,
+    deadlineAt: number,
     signal: AbortSignal,
     timeoutMs: number,
   ): Promise<ChorusCallOutcome<O>> => {
     const found = await fetchChorusGrant(operation, projectId, signal, timeoutMs, false);
     if ('outcome' in found) return found.outcome;
+    let staleGrantError: SignetHttpError;
     try {
       return await execute(found.grant, operation, input, signal, timeoutMs);
     } catch (error) {
       if (!isStaleGrantError(error)) throw error;
+      staleGrantError = error;
     }
     const staleSignetId = found.grant.handle.signetId;
     descriptions.delete(staleSignetId);
@@ -279,11 +290,13 @@ export const makeKingdomChorusTransport = ({
       signal,
       timeoutMs,
       true,
-      staleSignetId,
+      staleGrantError.refusal === 'access_changed' ? undefined : staleSignetId,
     );
     if ('outcome' in refound) return refound.outcome;
+    const again = inputWithRemainingDeadline(input, deadlineAt);
+    if (!again) throw staleGrantError;
     try {
-      return await execute(refound.grant, operation, input, signal, timeoutMs);
+      return await execute(refound.grant, operation, again, signal, timeoutMs);
     } catch (error) {
       if (isStaleGrantError(error)) descriptions.delete(refound.grant.handle.signetId);
       throw error;
@@ -291,21 +304,19 @@ export const makeKingdomChorusTransport = ({
   };
 
   const transport: ChorusTransport = async (operation, call, timeoutMs) => {
-    const startedAt = Date.now();
     const signal = AbortSignal.timeout(timeoutMs);
-    const input = call.input as Record<string, unknown> & { deadlineMs?: number };
+    const input = call.input as ChorusInput;
+    const deadlineAt = Date.now() + (input.deadlineMs ?? timeoutMs);
     const outcomeOf = (error: unknown) =>
       thrownOutcome<typeof operation>(error, endpoint, timeoutMs);
     try {
-      return await ask(operation, call.projectId, input, signal, timeoutMs);
+      return await ask(operation, call.projectId, input, deadlineAt, signal, timeoutMs);
     } catch (error) {
       if (!isLostInRestart(error)) return outcomeOf(error);
-      const remainingMs =
-        (input.deadlineMs ?? timeoutMs) - (Date.now() - startedAt) - restartWaitMs;
-      if (remainingMs < chorusMinDeadlineMs) return outcomeOf(error);
+      const again = inputWithRemainingDeadline(input, deadlineAt, restartWaitMs);
+      if (!again) return outcomeOf(error);
       await new Promise((resolve) => setTimeout(resolve, restartWaitMs));
-      const again = input.deadlineMs === undefined ? input : { ...input, deadlineMs: remainingMs };
-      return ask(operation, call.projectId, again, signal, timeoutMs).catch(outcomeOf);
+      return ask(operation, call.projectId, again, deadlineAt, signal, timeoutMs).catch(outcomeOf);
     }
   };
 

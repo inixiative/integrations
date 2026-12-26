@@ -297,6 +297,7 @@ export const chorusRefusalSchema = z.enum([
   'unknown_project',
   'chorus_warming',
   'chorus_unavailable',
+  'access_changed',
   'unknown_call',
   ...relayedOperationCommonRefusals,
 ]);
