@@ -120,7 +120,7 @@ it('says a run has ended only when Kingdom refuses the same request', async () =
   }
   expect(asked).toEqual(Array(6).fill(asked[0]));
 });
-it('checks the released credential against its binding and caps renewed access at the binding expiry', async () => {
+it('caps renewed access at the binding expiry', async () => {
   const { url, post } = harness();
   const short = new Date(Date.now() + 30000).toISOString();
   const api = await resolveProjectRun(
@@ -134,29 +134,6 @@ it('checks the released credential against its binding and caps renewed access a
     request,
   );
   expect((await api.signIn()).expiresAt).toBe(Date.parse(short));
-  const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
-  const account = {
-    ...preference,
-    runtime: 'gemini' as const,
-    authentication: 'subscription' as const,
-  };
-  const identity = {
-    bindingId: id,
-    capacityId,
-    integrationId,
-    runtime: 'gemini',
-    accessToken: 'refresh',
-    expiresAt: null,
-  };
-  const client = {
-    url,
-    post: async (action: string, body: unknown) =>
-      action === 'releaseSubscription' ? identity : subscription.post(action, body),
-  };
-  const run = await resolveProjectRun(client, { ...request, preferences: [account] });
-  expect((await run.signIn()).expiresAt).toBe(Date.parse(run.binding.expiresAt));
-  identity.integrationId = Bun.randomUUIDv7();
-  await expect(run.signIn()).rejects.toThrow();
 });
 it.each([
   ['claude', ''],
@@ -175,7 +152,6 @@ it.each([
   };
   const account = { ...preference, runtime, authentication: 'subscription' as const };
   const run = await resolveProjectRun(client, { ...request, preferences: [account] });
-  expect(run.isLoginReleased).toBe(false);
   expect((await run.signIn()).access).toEqual({
     runtime,
     authentication: 'subscription',
@@ -186,32 +162,10 @@ it.each([
 it.each([
   'claude',
   'codex',
+  'gemini',
 ] as const)('refuses a run that would be handed a %s login', async (runtime) => {
   const client = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
   const account = { ...preference, runtime, authentication: 'subscription' as const };
   await expect(resolveProjectRun(client, { ...request, preferences: [account] })).rejects.toThrow();
   expect(client.calls).toEqual(['resolveRun', 'revokeRun']);
-});
-it('releases an Antigravity login as the refresh token its CLI renews from', async () => {
-  const subscription = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
-  const account = { ...preference, runtime: 'gemini', authentication: 'subscription' } as const;
-  const released = {
-    bindingId: id,
-    capacityId,
-    integrationId,
-    runtime: 'gemini',
-    accessToken: 'refresh',
-    expiresAt: null,
-  };
-  const client = {
-    url: subscription.url,
-    post: async (action: string, body: unknown) =>
-      action === 'releaseSubscription' ? released : subscription.post(action, body),
-  };
-  const run = await resolveProjectRun(client, { ...request, preferences: [account] });
-  expect(run.isLoginReleased).toBe(true);
-  expect(await run.signIn()).toEqual({
-    access: { runtime: 'gemini', refreshToken: 'refresh' },
-    expiresAt: Date.parse(run.binding.expiresAt),
-  });
 });

@@ -108,6 +108,7 @@ export const providerDefinitionSchema = z
     integrationFamily: integrationFamilySchema.optional(),
     oauthScopes: z.array(z.string()).optional(),
     refreshTokenRotates: z.boolean().optional(),
+    renewedByOwnProgram: z.boolean().optional(),
   })
   .refine(
     (definition) =>

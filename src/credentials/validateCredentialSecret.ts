@@ -1,5 +1,6 @@
 import { ApiError } from '@inixiative/api-client';
-import { credentialSecretSchema } from '../contracts';
+import { findProvider } from '../catalog/findProvider';
+import { credentialSecretSchema, providerSchema } from '../contracts';
 
 export const validateCredentialSecret = (method: string, secret: unknown, provider: string) => {
   const parsed = credentialSecretSchema.parse(secret);
@@ -7,10 +8,12 @@ export const validateCredentialSecret = (method: string, secret: unknown, provid
     throw new ApiError('Credential method and OAuth bundle must match', 400);
   if ((method === 'clientCredentials') !== Boolean(parsed.clientCredentials))
     throw new ApiError('Credential method and client credentials must match', 400);
-  // why: Antigravity's own program renews its login, with a client it does not hand out.
+  const renewedByOwnProgram = Boolean(
+    findProvider(providerSchema.safeParse(provider).data)?.renewedByOwnProgram,
+  );
   if (
     method === 'oauth2' &&
-    provider !== 'gemini' &&
+    !renewedByOwnProgram &&
     (!parsed.oauth?.clientId || (!parsed.oauth.clientSecret && provider !== 'codex'))
   )
     throw new ApiError('OAuth requires the application client ID and secret', 400);

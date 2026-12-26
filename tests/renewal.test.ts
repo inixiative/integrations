@@ -177,6 +177,25 @@ describe('OAuth refresh transports', () => {
         { provider: 'gemini', secret: antigravity },
       ),
     ).rejects.toThrow('renewal_unsupported');
+    const renewedByProgram = await refreshProviderCredential(
+      {
+        send: async () => {
+          throw new Error('must not dispatch');
+        },
+        refreshWithOwnProgram: async (given) => {
+          expect(given).toEqual(antigravity);
+          return {
+            secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
+            expiresIn: 3600,
+          };
+        },
+      },
+      { provider: 'gemini', secret: antigravity },
+    );
+    expect(renewedByProgram).toEqual({
+      secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
+      expiresIn: 3600,
+    });
     expect(() =>
       validateCredentialSecret(
         'oauth2',
