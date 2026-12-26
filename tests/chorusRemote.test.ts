@@ -309,6 +309,104 @@ describe('makeKingdomChorusTransport', () => {
     });
   });
 
+  test('access_changed describes again and asks once more within the deadline, and never a third time', async () => {
+    const grant = chorusGrant();
+    const signetId = Bun.randomUUIDv7();
+    let describes = 0;
+    let remainingRefusals = 1;
+    let hasGrant = true;
+    const deadlines: unknown[] = [];
+    let dropGrantOnRefusal = false;
+    const handle: SignetAccessHandle = {
+      signetId,
+      describe: async () => {
+        describes += 1;
+        return descriptionOf(signetId, grant, hasGrant ? ['chorus.advise'] : []);
+      },
+      execute: async (request) => {
+        deadlines.push(request.input.deadlineMs);
+        if (remainingRefusals > 0) {
+          remainingRefusals -= 1;
+          if (dropGrantOnRefusal) hasGrant = false;
+          await Bun.sleep(20);
+          throw new SignetHttpError(
+            409,
+            'access_changed; execution x',
+            'access_changed',
+            'Signet revision changed',
+          );
+        }
+        return advised('rev-after-access-change');
+      },
+    };
+    const otherSignetId = Bun.randomUUIDv7();
+    let otherExecutes = 0;
+    let otherHasGrant = true;
+    const otherHandle: SignetAccessHandle = {
+      signetId: otherSignetId,
+      describe: async () =>
+        descriptionOf(otherSignetId, grant, otherHasGrant ? ['chorus.advise'] : []),
+      execute: async () => {
+        otherExecutes += 1;
+        return advised('rev-other');
+      },
+    };
+    const { transport, invalidate } = makeKingdomChorusTransport({
+      endpoint: 'kingdom:test',
+      fetchSignets: async () => [handle, otherHandle],
+    });
+    const call = (deadlineMs: number) =>
+      transport(
+        'chorus.advise',
+        { projectId: grant.projectId, input: { moment: 'a', deadlineMs } },
+        5_000,
+      );
+
+    expect(await call(4_000)).toEqual({
+      ok: true,
+      result: { rosterRevision: 'rev-after-access-change', contributions: [], elapsedMs: 5 },
+    });
+    expect(describes).toBe(2);
+    expect(otherExecutes).toBe(0);
+    expect(deadlines[0]).toBe(4_000);
+    expect(deadlines[1]).toBeWithin(1_000, 3_990);
+
+    remainingRefusals = 2;
+    expect(await call(4_000)).toEqual({
+      ok: false,
+      refusal: 'access_changed',
+      message: 'Signet revision changed',
+    });
+    expect(deadlines).toHaveLength(4);
+
+    remainingRefusals = 1;
+    dropGrantOnRefusal = true;
+    expect(await call(4_000)).toEqual({
+      ok: true,
+      result: { rosterRevision: 'rev-other', contributions: [], elapsedMs: 5 },
+    });
+    expect(otherExecutes).toBe(1);
+
+    invalidate();
+    hasGrant = true;
+    otherHasGrant = false;
+    remainingRefusals = 1;
+    expect(await call(4_000)).toMatchObject({ ok: false, failure: 'no_grant' });
+
+    invalidate();
+    dropGrantOnRefusal = false;
+    hasGrant = true;
+    otherHasGrant = true;
+    remainingRefusals = 1;
+    const before = deadlines.length;
+    expect(await call(1_005)).toEqual({
+      ok: false,
+      refusal: 'access_changed',
+      message: 'Signet revision changed',
+    });
+    expect(deadlines).toHaveLength(before + 1);
+  });
+
   test('a structured 403 is the host’s answer; an unstructured 403 moves on to the next Signet', async () => {
     const grant = chorusGrant();
     let describes = 0;
@@ -481,6 +579,7 @@ describe('makeKingdomChorusTransport', () => {
     const credentialFile = join(directory, `signet-${signetId}.json`);
     const nonce = 'N'.repeat(43);
     let warming = false;
+    let accessChanged = false;
     let restarting = false;
 
     const serve = (port: number): Bun.Server<undefined> =>
@@ -518,6 +617,16 @@ describe('makeKingdomChorusTransport', () => {
           kingdom = serve(port);
         });
         return new Promise<Response>(() => {});
+      }
+      if (accessChanged) {
+        accessChanged = false;
+        return Response.json(
+          {
+            message: 'access_changed; execution exec-2',
+            details: [{ code: 'access_changed', message: 'Signet revision changed' }],
+          },
+          { status: 409 },
+        );
       }
       if (warming)
         return Response.json(
@@ -589,6 +698,13 @@ describe('makeKingdomChorusTransport', () => {
       });
 
       warming = false;
+      accessChanged = true;
+      expect(await remote.call('chorus.conventions', { domain: 'auth' })).toMatchObject({
+        ok: true,
+        result: { rosterRevision: 'rev-1' },
+      });
+      expect(accessChanged).toBe(false);
+
       restarting = true;
       expect(await remote.call('chorus.conventions', { domain: 'auth' })).toMatchObject({
         ok: true,
