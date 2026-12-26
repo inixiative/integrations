@@ -4,6 +4,7 @@ import { refreshTokenRotates } from '../src/catalog/refreshTokenRotates';
 describe('refreshTokenRotates', () => {
   it('knows Google keeps its refresh token and the others rotate theirs', () => {
     expect(refreshTokenRotates({ integrationFamily: 'google' })).toBe(false);
+    expect(refreshTokenRotates({ provider: 'gemini' })).toBe(false);
     expect(refreshTokenRotates({ integrationFamily: 'github' })).toBe(true);
     expect(refreshTokenRotates({ integrationFamily: 'atlassian' })).toBe(true);
   });

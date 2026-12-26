@@ -684,8 +684,9 @@ describe('model access', () => {
     });
   }
 
-  it('accepts an Antigravity login as a bearer token, like the other subscription logins', () => {
-    expect(acceptedCredentialMethods('gemini')).toEqual(['bearer']);
+  it('holds an Antigravity login as a token with its refresh token, like a ChatGPT login', () => {
+    expect(acceptedCredentialMethods('gemini')).toEqual(['oauth2']);
+    expect(acceptedCredentialMethods('codex')).toEqual(['oauth2']);
     expect(findProvider('gemini')?.delivery).toBeUndefined();
     expect(subscriptionRuntimeSchema.options).toEqual(['claude', 'codex', 'muse', 'gemini']);
     expect(acceptedCredentialMethods('geminiApi')).toEqual(['apiKey']);
