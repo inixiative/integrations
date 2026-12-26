@@ -163,6 +163,39 @@ describe('OAuth refresh transports', () => {
         'slack',
       ),
     ).toThrow('OAuth requires the application client ID and secret');
+    // Antigravity's own program renews its login; nobody else holds that program's client.
+    const antigravity = { token: 'access', oauth: { refreshToken: 'refresh' } };
+    expect(validateCredentialSecret('oauth2', antigravity, 'gemini')).toEqual(antigravity);
+    expect(() => validateCredentialSecret('oauth2', { token: 'access' }, 'gemini')).toThrow();
+    await expect(
+      refreshProviderCredential(
+        {
+          send: async () => {
+            throw new Error('must not dispatch');
+          },
+        },
+        { provider: 'gemini', secret: antigravity },
+      ),
+    ).rejects.toThrow('renewal_unsupported');
+    const renewedByProgram = await refreshProviderCredential(
+      {
+        send: async () => {
+          throw new Error('must not dispatch');
+        },
+        refreshWithOwnProgram: async (given) => {
+          expect(given).toEqual({ provider: 'gemini', secret: antigravity });
+          return {
+            secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
+            expiresIn: 3600,
+          };
+        },
+      },
+      { provider: 'gemini', secret: antigravity },
+    );
+    expect(renewedByProgram).toEqual({
+      secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
+      expiresIn: 3600,
+    });
     expect(() =>
       validateCredentialSecret(
         'oauth2',

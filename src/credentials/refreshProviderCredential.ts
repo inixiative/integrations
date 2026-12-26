@@ -168,6 +168,10 @@ export const refreshProviderCredential = async (
       { provider, clientCredentials: secret.clientCredentials },
       options,
     );
+  if ('provider' in owner && findProvider(owner.provider)?.renewedByOwnProgram) {
+    if (!client.refreshWithOwnProgram) throw new ApiError('renewal_unsupported', 409);
+    return await client.refreshWithOwnProgram({ provider: owner.provider, secret });
+  }
   const { tokenUrl, auth, ...request } = refreshRequest(provider, secret, client.app);
   const data = await requestOauthToken({ baseUrl: tokenUrl, auth, send: client.send }, request, {
     timeoutMs: providerExchangeTimeoutMs,

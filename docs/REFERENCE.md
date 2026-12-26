@@ -41,7 +41,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 | `litellm` | Inference | `apiKey` | `model` | `inference.create` | `inferenceProtocols: ['messages', 'responses', 'generateContent']`; configured `{ url }` |
 | `claude` | Subscription | `bearer` | `subscription` | `subscription.use` | `subscription: true`, scope `user:inference` |
 | `codex` | Subscription | `oauth2` | `subscription` | `subscription.use` | `subscription: true`, scopes `openid`, `offline_access` |
-| `gemini` | Subscription | `bearer` | `subscription` | `subscription.use` | `subscription: true` |
+| `gemini` | Subscription | `oauth2` | `subscription` | `subscription.use` | `subscription: true`, `refreshTokenRotates: false`, `renewedByOwnProgram: true` |
 | `muse` | Subscription | `bearer` | `subscription` | `subscription.use` | `subscription: true` |
 | `railway` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
 | `render` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
@@ -62,7 +62,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 - `providerHasEvents(provider)` and `isAccountSuppliedByHost(provider)`: indicate whether a provider emits events or binds accounts from the host.
 - `eventResourceKey(provider, event)` (`catalog/integrationEventResource`): maps a normalized `ProviderEvent` back to `{ kind, externalId }` using `isIntegrationKeyedKind` (`account`, `archiveLibrary`, which map to `externalId: event.integrationId`), `eventResourceExternalId` (`githubOrganization` repository ID), or `event.scope`.
 - `providerServesInferenceProtocol(provider, protocol)`: checks `inferenceProtocols` for `'messages' | 'responses' | 'generateContent'`.
-- `refreshTokenRotates(owner)`: returns `false` for `{ integrationFamily: 'google' }` (pass the family, not `gmail` or `drive`), and `true` by default for every other refreshing provider or family.
+- `refreshTokenRotates(owner)`: returns `false` for `{ integrationFamily: 'google' }` (pass the family, not `gmail` or `drive`) and `{ provider: 'gemini' }`, and `true` by default for every other refreshing provider or family.
 
 ## Resource and configuration schemas
 
@@ -133,7 +133,7 @@ Tokens are checked against `credentialSecretSchema.shape.token` (1-16,000 chars,
 
 ### `refreshProviderCredential` and `mintProviderCredential`
 
-- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`).
+- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`). Providers marked `renewedByOwnProgram: true` (`gemini`) delegate to `client.refreshWithOwnProgram({ provider, secret })` (throwing `renewal_unsupported` when omitted).
 - **GitHub App installation tokens:** when `secret.clientCredentials` is set (or calling `mintProviderCredential` directly), `providerAppAuth` signs a fresh GitHub App JWT with `githubAppAuth({ appId, privateKey })` and calls `createGithubInstallationToken` for `clientCredentials.subjectId`.
 - **Google OAuth helpers (`src/providers/google/auth/`):** `buildGoogleAuthorizationUrl` builds a PKCE (`S256`) offline consent URL merging `oauthScopes` for the requested Google products (`gmail`, `drive`) plus `openid email`; `verifyGoogleIdToken(idToken, clientId)` validates `iss`, `aud`, `sub`, `email`, and `email_verified === true`.
 
@@ -154,7 +154,7 @@ Each multi-page list walk is exported as a service under `src/providers/<provide
 
 ## Inference rate limits and cooldowns
 
-`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). A subscription's own windows are read too: Claude's as `five_hour` and `seven_day`, ChatGPT's as `primary` and `secondary`. Go by `windowMinutes` to tell a weekly window from a short one: on some ChatGPT plans `primary` is the weekly limit and there is no other. `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
+`readProviderLimits` parses Anthropic (`messages`) and OpenAI (`responses`) rate-limit headers alongside standard HTTP `429` / `Retry-After` responses (`generateContent` reads `429` and `Retry-After` without misreading other providers' window headers). A subscription's own windows are read too: Claude's as `five_hour` and `seven_day`, ChatGPT's as `primary` and `secondary`. Go by `windowMinutes` to tell a weekly window from a short one: on some ChatGPT plans `primary` is the weekly limit and there is no other. Google puts an Antigravity login's limits on no answer, so `readAntigravityWindows` reads them, as `five_hour` and `weekly`, from the answer to its program's own `retrieveUserQuotaSummary` call. `providerCooldown` computes exponential backoff starting at 60 s (capped at 10 min for backoff and 60 min for provider `retryAfterMs`, reset on any non-rate-limited reading):
 
 ```ts
 import { providerCooldown } from '@inixiative/integrations/utils/providerCooldown';
@@ -196,7 +196,7 @@ Public provider wire contract modules re-exported from `@inixiative/integrations
 Subpath-only runtime helpers (not re-exported from the root barrel):
 
 - `ThreadHostExtension` (`@inixiative/integrations/providers/foundry/threadHostExtension`) and `attachThreadStreams` (`@inixiative/integrations/providers/foundry/attachThreadStreams`) for `InstallationSocket` hosts serving Foundry conversation threads.
-- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, `ProjectRunPreference` and `ProjectRunSignIn` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post' | 'url'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `signIn` and `hasEnded` handles. `hasEnded` asks the server for the same run again: true when it refuses, so a long-lived host knows to stop and start again; a server that can't be reached is not a refusal. `signIn` answers what the run's agent runs on, as `access` in the shape `@inixiative/agent-session` takes, and when that ends. The server's answer says which: its gateway, with a token that lasts as long as the run, or the login itself. Only an Antigravity login can still be handed over (`isLoginReleased`): a Claude or ChatGPT login offered that way is refused. A host passes `access` on without choosing, so moving Antigravity to the gateway needs no new version of the host.
+- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, `ProjectRunPreference` and `ProjectRunSignIn` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post' | 'url'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `signIn` and `hasEnded` handles. `hasEnded` asks the server for the same run again: true when it refuses, so a long-lived host knows to stop and start again; a server that can't be reached is not a refusal. `signIn` answers what the run's agent runs on — Kingdom's gateway with a token that lasts as long as the run, as `access` in the shape `@inixiative/agent-session` takes — and when that ends. Every supported subscription (`claude`, `codex`, `gemini`) runs through the gateway; a run offered a released login is refused.
 - `subscriptionEndpoints` (`@inixiative/integrations/providers/models/subscriptionEndpoints`): the protocol and address a provider's own program uses on a subscription, for a proxy that puts your own login on your own calls. A runtime with no entry can't go through a proxy yet.
 
 ## `ApiError` codes

@@ -87,11 +87,7 @@ export async function resolveProjectRun(
         effort: z.literal(effort),
         authentication: z.literal(authentication),
         expiresAt: future,
-        // why: Kingdom decides, so a login that moves to the proxy needs no new host
-        gatewayPath: z.enum([
-          gatewayPath(id, runtime),
-          ...(authentication === 'subscription' && runtime === 'gemini' ? [RELEASE_PATH] : []),
-        ]),
+        gatewayPath: z.literal(gatewayPath(id, runtime)),
       })
       .refine(
         (b) =>
@@ -104,36 +100,19 @@ export async function resolveProjectRun(
       throw new InvalidProjectRun();
     }
     const binding = parsed.data;
-    const isLoginReleased = binding.gatewayPath === RELEASE_PATH;
-    const deadline = (expiresAt: string | null) =>
-      Math.min(Date.parse(binding.expiresAt), expiresAt ? Date.parse(expiresAt) : Infinity);
-    const releasedLogin = async () => {
-      const { accessToken, expiresAt } = z
-        .object({
-          bindingId: z.literal(id),
-          runtime: z.literal('gemini'),
-          integrationId: z.literal(binding.integrationId),
-          capacityId: z.literal(binding.capacityId),
-          accessToken: z.string().regex(/^[^\s\0]{1,16000}$/),
-          expiresAt: future.nullable(),
-        })
-        .parse(await client.post('releaseSubscription', { bindingId: id }));
-      // why: the Antigravity CLI renews from the refresh token on the host; that is the stored token.
-      return {
-        access: { runtime: 'gemini' as const, refreshToken: accessToken },
-        expiresAt: deadline(expiresAt),
-      };
-    };
     const gatewayToken = async () => {
       const { secret, expiresAt } = z
         .object({ secret: z.string().regex(/^kingdom_run_[\w-]{43}$/), expiresAt: future })
         .parse(await client.post('renewRun', { bindingId: id }));
       const gateway = { url: client.url + binding.gatewayPath, token: secret };
-      return { access: { runtime, authentication, gateway }, expiresAt: deadline(expiresAt) };
+      return {
+        access: { runtime, authentication, gateway },
+        expiresAt: Math.min(Date.parse(binding.expiresAt), Date.parse(expiresAt)),
+      };
     };
     /** What the run's agent signs in with. Asking again ends the token it had. */
     const signIn = () =>
-      (isLoginReleased ? releasedLogin() : gatewayToken()).catch((error: unknown) => {
+      gatewayToken().catch((error: unknown) => {
         throw error instanceof z.ZodError ? new InvalidProjectRun() : error;
       });
     /** Whether Kingdom has ended the run: it was revoked, or its login or Signet left the project. After any other failure to ask, no. */
@@ -142,7 +121,7 @@ export async function resolveProjectRun(
         () => false,
         (error: unknown) => error instanceof SignetHttpError && [401, 403].includes(error.status),
       );
-    return { id, runId, choice, binding, isLoginReleased, revoke, signIn, hasEnded };
+    return { id, runId, choice, binding, revoke, signIn, hasEnded };
   }
   throw Error('Missing project model preferences');
 }

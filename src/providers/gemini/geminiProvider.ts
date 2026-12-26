@@ -4,7 +4,9 @@ export const geminiProvider: ProviderDefinition = {
   key: 'gemini',
   name: 'Antigravity subscription',
   documentationUrl: 'https://antigravity.google/docs/faq/',
-  authMethods: ['bearer'],
+  authMethods: ['oauth2'],
+  refreshTokenRotates: false,
+  renewedByOwnProgram: true,
   subscription: true,
   operations: [
     {
