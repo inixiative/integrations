@@ -6,7 +6,7 @@
       "name": "@inixiative/integrations",
       "dependencies": {
         "@inixiative/api-client": "^0.3.0",
-        "@inixiative/signet": "^0.38.3",
+        "@inixiative/signet": "^0.38.4",
         "jose": "^6.3.1",
       },
       "devDependencies": {
@@ -55,7 +55,7 @@
 
     "@inixiative/json-rules": ["@inixiative/json-rules@4.17.0", "", { "dependencies": { "@date-fns/tz": "^1.4.1", "@inixiative/field-map": "^0.4.1", "date-fns": "^4.4.0", "fastest-levenshtein": "^1.0.16", "re2js": "^2.11.0" }, "peerDependencies": { "@inixiative/globals": "^0.1.0", "@prisma/client": ">=6.0.0", "typescript": ">=6.0.0" }, "optionalPeers": ["@prisma/client", "typescript"] }, "sha512-7Cei4XcysZtczNB/COgUva8gyxmqZJFUWDyRWSALixfK+KYiVfUNWj7oXYVY5kDaytMlOjRpAVpNnF6WjVqHeg=="],
 
-    "@inixiative/signet": ["@inixiative/signet@0.38.3", "", { "dependencies": { "@inixiative/field-map": "^0.4.1", "jose": "^6.3.1" }, "peerDependencies": { "@inixiative/json-rules": "^4.15.3", "zod": "^4.3.6" } }, "sha512-Uo13mDfBRtWAE0RG3WkkLVZ1G6oJLU3KkqKpyrkBd30h71kfgVCnaLwADhlOxV+S4SJ8QiITGt2llRPO4Bn78Q=="],
+    "@inixiative/signet": ["@inixiative/signet@0.38.4", "", { "dependencies": { "@inixiative/field-map": "^0.4.1", "jose": "^6.3.1" }, "peerDependencies": { "@inixiative/json-rules": "^4.15.3", "zod": "^4.3.6" } }, "sha512-k4anAtl58caHSRdGpbdI2cEETK3l7mESq4RWvkN4cuvaYiZGtN0860R9rRtIHyI8GqujSsVSLBCRsoFbpmrTiA=="],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 
