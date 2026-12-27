@@ -8,13 +8,11 @@ export const validateCredentialSecret = (method: string, secret: unknown, provid
     throw new ApiError('Credential method and OAuth bundle must match', 400);
   if ((method === 'clientCredentials') !== Boolean(parsed.clientCredentials))
     throw new ApiError('Credential method and client credentials must match', 400);
-  const renewedByOwnProgram = Boolean(
-    findProvider(providerSchema.safeParse(provider).data)?.renewedByOwnProgram,
-  );
+  const definition = findProvider(providerSchema.safeParse(provider).data);
   if (
     method === 'oauth2' &&
-    !renewedByOwnProgram &&
-    (!parsed.oauth?.clientId || (!parsed.oauth.clientSecret && provider !== 'codex'))
+    !definition?.renewedByOwnProgram &&
+    (!parsed.oauth?.clientId || (!parsed.oauth.clientSecret && !definition?.publicClientId))
   )
     throw new ApiError('OAuth requires the application client ID and secret', 400);
   if (method === 'oauth2' && provider === 'teams' && !parsed.oauth?.tenantId)

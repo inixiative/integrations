@@ -139,6 +139,7 @@ it.each([
   ['claude', ''],
   ['codex', '/v1'],
   ['gemini', ''],
+  ['grok', '/v1'],
 ] as const)('gives a %s subscription run a token for the gateway, and never its login', async (runtime, version) => {
   const gatewayPath = `/api/v1/access/gateway/${id}${version}`;
   const { url, post, calls } = harness({ gatewayPath });
@@ -170,7 +171,8 @@ it.each([
   await expect(resolveProjectRun(client, { ...request, preferences: [account] })).rejects.toThrow();
   expect(client.calls).toEqual(['resolveRun', 'revokeRun']);
 });
-it('routes grok api-key runs through /v1 and leaves uncaptured grok subscriptions off the proxy', () => {
-  expect(runGatewayPath(id, 'grok', 'api-key')).toBe(`/api/v1/access/gateway/${id}/v1`);
-  expect(runGatewayPath(id, 'grok', 'subscription')).toBe('/api/v1/access/releaseSubscription');
+it('sends every runtime with an endpoint through the gateway, and releases only the rest', () => {
+  for (const authentication of ['api-key', 'subscription'] as const)
+    expect(runGatewayPath(id, 'grok', authentication)).toBe(`/api/v1/access/gateway/${id}/v1`);
+  expect(runGatewayPath(id, 'muse', 'subscription')).toBe('/api/v1/access/releaseSubscription');
 });

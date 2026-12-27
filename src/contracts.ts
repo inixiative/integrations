@@ -111,6 +111,8 @@ export const providerDefinitionSchema = z
     oauthScopes: z.array(z.string()).optional(),
     refreshTokenRotates: z.boolean().optional(),
     renewedByOwnProgram: z.boolean().optional(),
+    /** The provider's own CLI's OAuth client, which has no secret: a renewal is the one that CLI would make. */
+    publicClientId: z.string().optional(),
   })
   .refine(
     (definition) =>

@@ -13,4 +13,5 @@ export const subscriptionEndpoints: {
     protocol: 'generateContent',
     url: 'https://daily-cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse',
   },
+  grok: { protocol: 'responses', url: 'https://cli-chat-proxy.grok.com/v1/responses' },
 };

@@ -691,7 +691,7 @@ describe('model access', () => {
     expect(acceptedCredentialMethods('codex')).toEqual(['oauth2']);
     expect(acceptedCredentialMethods('grok')).toEqual(['oauth2']);
     expect(findProvider('gemini')?.delivery).toBeUndefined();
-    expect(findProvider('grok')?.renewedByOwnProgram).toBe(true);
+    expect(findProvider('grok')?.renewedByOwnProgram).toBeUndefined();
     expect(subscriptionRuntimeSchema.options).toEqual([
       'claude',
       'codex',
