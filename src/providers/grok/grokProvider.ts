@@ -5,14 +5,14 @@ export const grokProvider: ProviderDefinition = {
   name: 'Grok Build subscription',
   documentationUrl: 'https://docs.grok.com/build/overview',
   authMethods: ['oauth2'],
-  renewedByOwnProgram: true,
+  publicClientId: 'b1a00492-073a-47ea-816f-4c329264a828',
   subscription: true,
   operations: [
     {
       key: 'subscription.use',
       name: 'Run Grok Build on this login',
       resourceKind: 'subscription',
-      requiredScopes: [],
+      requiredScopes: ['offline_access', 'grok-cli:access'],
     },
   ],
 };

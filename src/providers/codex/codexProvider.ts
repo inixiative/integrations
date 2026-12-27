@@ -5,6 +5,7 @@ export const codexProvider: ProviderDefinition = {
   name: 'ChatGPT subscription',
   documentationUrl: 'https://developers.openai.com/codex/auth',
   authMethods: ['oauth2'],
+  publicClientId: 'app_EMoamEEZ73f0CkXaXp7hrann',
   subscription: true,
   operations: [
     {

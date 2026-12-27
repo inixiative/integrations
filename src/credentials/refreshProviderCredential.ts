@@ -14,6 +14,7 @@ import {
   type IntegrationFamily,
   type OAuthClient,
   type Provider,
+  providerSchema,
 } from '../contracts';
 import { notionVersion } from '../providers/notion/notionVersion';
 import { jwtClaims } from '../utils/jwtClaims';
@@ -66,7 +67,7 @@ const refreshRequest = (
   const { refreshToken, tenantId } = secret.oauth;
   const clientId = client?.clientId ?? secret.oauth.clientId;
   const clientSecret = client?.clientSecret ?? secret.oauth.clientSecret;
-  const publicClient = provider === 'codex';
+  const publicClient = findProvider(providerSchema.safeParse(provider).data)?.publicClientId;
   if (!clientId || (!clientSecret && !publicClient)) throw new ApiError('renewal_unsupported', 409);
   const fields = {
     grant_type: 'refresh_token',
@@ -113,6 +114,16 @@ const refreshRequest = (
           scope: 'openid profile email',
         },
       };
+    case 'grok':
+      return {
+        tokenUrl: 'https://auth.x.ai/oauth2/token',
+        encoding: 'form',
+        fields: {
+          client_id: clientId,
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+        },
+      };
     default:
       throw new ApiError('renewal_unsupported', 409);
   }
@@ -139,9 +150,17 @@ const refreshedSecret = (
   });
   if (!refreshed.success) throw new ApiError('renewal_answer_unreadable', 409);
   if (
-    ['slack', 'linear', 'atlassian', 'jira', 'confluence', 'notion', 'codex', 'github'].includes(
-      provider,
-    ) &&
+    [
+      'slack',
+      'linear',
+      'atlassian',
+      'jira',
+      'confluence',
+      'notion',
+      'codex',
+      'grok',
+      'github',
+    ].includes(provider) &&
     !data.refresh_token
   )
     throw new ApiError('renewal_answer_unreadable', 409);

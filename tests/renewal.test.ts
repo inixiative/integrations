@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { findProvider } from '../src/catalog/findProvider';
 import { integrationFamilyDefinition } from '../src/catalog/integrationFamilyDefinition';
 import { consentReasonSchema } from '../src/credentials/consentReasonSchema';
 import { exchangeOauthCode } from '../src/credentials/exchangeOauthCode';
@@ -135,6 +136,49 @@ describe('OAuth refresh transports', () => {
         ),
       ).rejects.toThrow('renewal_unsupported');
   });
+  it("renews a Grok login as its own CLI does: a form with the CLI's public client and no secret", async () => {
+    const clientId = findProvider('grok')?.publicClientId;
+    const grok = { token: 'old-access', oauth: { refreshToken: 'old-refresh', clientId } };
+    expect(validateCredentialSecret('oauth2', grok, 'grok')).toEqual(grok);
+    expect(() =>
+      validateCredentialSecret(
+        'oauth2',
+        { token: 'old-access', oauth: { refreshToken: 'old-refresh' } },
+        'grok',
+      ),
+    ).toThrow('OAuth requires the application client ID');
+    const answer = { access_token: 'new-access', refresh_token: 'new-refresh', expires_in: 21600 };
+    const renewed = await refreshProviderCredential(
+      {
+        send: async (request) => {
+          expect(request.url).toBe('https://auth.x.ai/oauth2/token');
+          expect(Object.fromEntries(new URLSearchParams(await request.text()))).toEqual({
+            grant_type: 'refresh_token',
+            refresh_token: 'old-refresh',
+            client_id: String(clientId),
+          });
+          return Response.json({ ...answer, token_type: 'Bearer' });
+        },
+      },
+      { provider: 'grok', secret: grok },
+    );
+    expect(renewed).toEqual({
+      secret: { token: 'new-access', oauth: { refreshToken: 'new-refresh', clientId } },
+      expiresIn: 21600,
+    });
+    await expect(
+      refreshProviderCredential(
+        { send: async () => Response.json({ ...answer, refresh_token: undefined }) },
+        { provider: 'grok', secret: grok },
+      ),
+    ).rejects.toThrow('renewal_answer_unreadable');
+    await expect(
+      refreshProviderCredential(
+        { send: async () => Response.json({ error: 'invalid_grant' }, { status: 400 }) },
+        { provider: 'grok', secret: grok },
+      ),
+    ).rejects.toThrow('renewal_rejected');
+  });
   it('rejects incomplete rotating responses, unexpected expiry and invalid authentication schemas', async () => {
     await expect(
       refreshProviderCredential(
@@ -194,27 +238,6 @@ describe('OAuth refresh transports', () => {
     );
     expect(renewedByProgram).toEqual({
       secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
-      expiresIn: 3600,
-    });
-    const grok = { token: 'access', oauth: { refreshToken: 'grok-refresh' } };
-    expect(validateCredentialSecret('oauth2', grok, 'grok')).toEqual(grok);
-    const renewedGrok = await refreshProviderCredential(
-      {
-        send: async () => {
-          throw new Error('must not dispatch');
-        },
-        refreshWithOwnProgram: async (given) => {
-          expect(given).toEqual({ provider: 'grok', secret: grok });
-          return {
-            secret: { token: 'fresh-grok', oauth: { refreshToken: 'grok-refresh-2' } },
-            expiresIn: 3600,
-          };
-        },
-      },
-      { provider: 'grok', secret: grok },
-    );
-    expect(renewedGrok).toEqual({
-      secret: { token: 'fresh-grok', oauth: { refreshToken: 'grok-refresh-2' } },
       expiresIn: 3600,
     });
     expect(() =>
