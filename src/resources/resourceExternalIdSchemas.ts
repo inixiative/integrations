@@ -18,6 +18,7 @@ export const resourceExternalIdSchemas = perProvider(
     anthropic: modelIdSchema,
     openai: modelIdSchema,
     geminiApi: modelIdSchema,
+    xai: modelIdSchema,
     litellm: modelIdSchema,
   },
 );

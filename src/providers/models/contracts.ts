@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const modelIdSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/);
 
 export const modelPreferenceSchema = z.strictObject({
-  runtime: z.enum(['claude', 'codex', 'gemini']),
+  runtime: z.enum(['claude', 'codex', 'gemini', 'grok']),
   authentication: z.enum(['subscription', 'api-key']),
   model: modelIdSchema,
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),

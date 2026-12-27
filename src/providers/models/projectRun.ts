@@ -16,7 +16,7 @@ export type ProjectRunPreference = z.infer<typeof modelPreferenceSchema> & {
 
 const RELEASE_PATH = '/api/v1/access/releaseSubscription';
 const gatewayPath = (id: string, runtime: SubscriptionRuntime) =>
-  `/api/v1/access/gateway/${id}${runtime === 'codex' ? '/v1' : ''}`;
+  `/api/v1/access/gateway/${id}${runtime === 'codex' || runtime === 'grok' ? '/v1' : ''}`;
 
 /** Where Kingdom sends a run: through its gateway, except on a subscription that can't go through a proxy yet. */
 export const runGatewayPath = (

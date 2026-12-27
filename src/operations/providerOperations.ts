@@ -27,6 +27,7 @@ export const providerOperations: Record<Provider, ProviderOperationSet> = {
   anthropic: {},
   openai: {},
   geminiApi: {},
+  xai: {},
   litellm: {},
   archive: {},
   foundry: {},
@@ -37,5 +38,6 @@ export const providerOperations: Record<Provider, ProviderOperationSet> = {
   claude: {},
   codex: {},
   gemini: {},
+  grok: {},
   muse: {},
 };

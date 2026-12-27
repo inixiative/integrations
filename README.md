@@ -79,12 +79,12 @@ acceptedCredentialMethods('githubUser');
 | --- | --- | --- |
 | Code hosting (2) | `githubOrganization`, `githubUser` | 13 / 12 called repository operations (hash-verified Git objects, GraphQL PR/issue reads, branch/commit/PR writes, single-repo read-only fetch token) plus 9 / 3 event leaves. |
 | Messaging and workspaces (9) | `slack`, `discord`, `teams`, `linear`, `notion`, `jira`, `gmail`, `drive`, `confluence` | 16 called operations across REST, GraphQL (`linear`), and multipart batch (`gmail` `messages.readBatch`), plus 3 Slack and 3 Linear event leaves. |
-| Model inference APIs (4) | `anthropic`, `openai`, `geminiApi`, `litellm` | Declared `inference.create` on `model` resources with typed `inferenceProtocols` (`messages`, `responses`, `generateContent`) and shared `modelIdSchema`. |
-| Agent subscriptions (4) | `claude`, `codex`, `gemini`, `muse` | Declared `subscription.use` on `subscription` resources with `subscription: true`. |
+| Model inference APIs (5) | `anthropic`, `openai`, `geminiApi`, `xai`, `litellm` | Declared `inference.create` on `model` resources with typed `inferenceProtocols` (`messages`, `responses`, `generateContent`) and shared `modelIdSchema`. |
+| Agent subscriptions (5) | `claude`, `codex`, `gemini`, `grok`, `muse` | Declared `subscription.use` on `subscription` resources with `subscription: true`. |
 | Hosting platforms (2) | `railway`, `render` | Bearer credential catalog definitions for deployment targets. |
 | First-party inbound apps | `archive`, `foundry`, `oracle` | `inbound: true` apps call into your server (this package makes no outbound calls to them): `archive` uses bearer credentials; `foundry` relays conversation contracts over an outbound WebSocket (`installationSocket`); `oracle` is an `inixiative` family entry with no declared operations. |
 
-`src/catalog/providers.ts` exports 25 definitions total (the 24 listed above plus one additional `installationSocket` relayed provider). See [Provider and operation catalog](./docs/REFERENCE.md#provider-and-operation-catalog) for operation keys, resource kinds, and required scopes.
+`src/catalog/providers.ts` exports 27 definitions total (the 26 listed above plus one additional `installationSocket` relayed provider). See [Provider and operation catalog](./docs/REFERENCE.md#provider-and-operation-catalog) for operation keys, resource kinds, and required scopes.
 
 ## Atomic catalog operations
 
@@ -203,7 +203,7 @@ GitHub write operations (`refs.create`, `commits.create`, `branches.update`, `br
 
 ## Credentials and token renewal
 
-Every provider expects a different API-key header (`x-api-key` for Anthropic, `x-goog-api-key` for Gemini API, `Authorization: Bot <token>` for Discord, `Authorization: Bearer <token>` for OpenAI and LiteLLM, raw `Authorization` for Linear) and follows different OAuth refresh rules (Google omits `refresh_token` on refresh because its token does not rotate; Slack, GitHub, Linear, Atlassian, Notion, and Codex reject responses missing a new `refresh_token`).
+Every provider expects a different API-key header (`x-api-key` for Anthropic, `x-goog-api-key` for Gemini API, `Authorization: Bot <token>` for Discord, `Authorization: Bearer <token>` for OpenAI, xAI, and LiteLLM, raw `Authorization` for Linear) and follows different OAuth refresh rules (Google omits `refresh_token` on refresh because its token does not rotate; Slack, GitHub, Linear, Atlassian, Notion, and Codex reject responses missing a new `refresh_token`).
 
 `credentialAuth` builds the exact `ApiAuth` header strategy for any accepted `(provider, method)` pair and rejects tokens containing CR/LF characters or unaccepted methods with `unsupported_authentication`. `validateCredentialSecret` validates stored secrets before persistence, and `refreshProviderCredential` handles both OAuth refreshes and GitHub App `clientCredentials` minting under one renewal owner (`{ integrationFamily }` for family consent, `{ provider }` for direct integration auth):
 

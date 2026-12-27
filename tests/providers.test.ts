@@ -337,6 +337,7 @@ describe('integration transports', () => {
       ['anthropic', 'x-api-key', 'key'],
       ['geminiApi', 'x-goog-api-key', 'key'],
       ['openai', 'authorization', 'Bearer key'],
+      ['xai', 'authorization', 'Bearer key'],
       ['litellm', 'authorization', 'Bearer key'],
     ] as const) {
       const auth = credentialAuth({ provider, method: 'apiKey', token: async () => 'key' });
@@ -672,6 +673,7 @@ describe('model access', () => {
     ['claude', 'anthropic'],
     ['codex', 'openai'],
     ['gemini', 'geminiApi'],
+    ['grok', 'xai'],
   ] as const) {
     it(`separates ${subscription} subscription use from ${api} inference`, () => {
       const native = findProvider(subscription);
@@ -687,8 +689,17 @@ describe('model access', () => {
   it('holds an Antigravity login as a token with its refresh token, like a ChatGPT login', () => {
     expect(acceptedCredentialMethods('gemini')).toEqual(['oauth2']);
     expect(acceptedCredentialMethods('codex')).toEqual(['oauth2']);
+    expect(acceptedCredentialMethods('grok')).toEqual(['oauth2']);
     expect(findProvider('gemini')?.delivery).toBeUndefined();
-    expect(subscriptionRuntimeSchema.options).toEqual(['claude', 'codex', 'muse', 'gemini']);
+    expect(findProvider('grok')?.renewedByOwnProgram).toBe(true);
+    expect(subscriptionRuntimeSchema.options).toEqual([
+      'claude',
+      'codex',
+      'muse',
+      'gemini',
+      'grok',
+    ]);
     expect(acceptedCredentialMethods('geminiApi')).toEqual(['apiKey']);
+    expect(acceptedCredentialMethods('xai')).toEqual(['apiKey', 'bearer']);
   });
 });

@@ -196,6 +196,27 @@ describe('OAuth refresh transports', () => {
       secret: { token: 'fresh', oauth: { refreshToken: 'refresh' } },
       expiresIn: 3600,
     });
+    const grok = { token: 'access', oauth: { refreshToken: 'grok-refresh' } };
+    expect(validateCredentialSecret('oauth2', grok, 'grok')).toEqual(grok);
+    const renewedGrok = await refreshProviderCredential(
+      {
+        send: async () => {
+          throw new Error('must not dispatch');
+        },
+        refreshWithOwnProgram: async (given) => {
+          expect(given).toEqual({ provider: 'grok', secret: grok });
+          return {
+            secret: { token: 'fresh-grok', oauth: { refreshToken: 'grok-refresh-2' } },
+            expiresIn: 3600,
+          };
+        },
+      },
+      { provider: 'grok', secret: grok },
+    );
+    expect(renewedGrok).toEqual({
+      secret: { token: 'fresh-grok', oauth: { refreshToken: 'grok-refresh-2' } },
+      expiresIn: 3600,
+    });
     expect(() =>
       validateCredentialSecret(
         'oauth2',

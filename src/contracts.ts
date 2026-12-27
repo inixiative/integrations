@@ -6,7 +6,7 @@ export const providerResourceLimit = 1000;
 export const inferenceProtocolSchema = z.enum(['messages', 'responses', 'generateContent']);
 export type InferenceProtocol = z.infer<typeof inferenceProtocolSchema>;
 
-export const subscriptionRuntimeSchema = z.enum(['claude', 'codex', 'muse', 'gemini']);
+export const subscriptionRuntimeSchema = z.enum(['claude', 'codex', 'muse', 'gemini', 'grok']);
 export type SubscriptionRuntime = z.infer<typeof subscriptionRuntimeSchema>;
 
 const secretValue = z
@@ -63,6 +63,7 @@ export const providerSchema = z.enum([
   'anthropic',
   'openai',
   'geminiApi',
+  'xai',
   'litellm',
   'archive',
   'githubOrganization',
@@ -75,6 +76,7 @@ export const providerSchema = z.enum([
   'claude',
   'codex',
   'gemini',
+  'grok',
   'muse',
 ]);
 export const integrationFamilySchema = z.enum(['google', 'github', 'atlassian', 'inixiative']);
