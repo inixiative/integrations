@@ -13,6 +13,7 @@ import { geminiApiProvider } from '../providers/geminiApi/geminiApiProvider';
 import { githubOrganizationProvider } from '../providers/github/githubOrganizationProvider';
 import { githubUserProvider } from '../providers/github/githubUserProvider';
 import { gmailProvider } from '../providers/gmail/gmailProvider';
+import { grokProvider } from '../providers/grok/grokProvider';
 import { jiraProvider } from '../providers/jira/jiraProvider';
 import { linearProvider } from '../providers/linear/linearProvider';
 import { litellmProvider } from '../providers/litellm/litellmProvider';
@@ -24,6 +25,7 @@ import { railwayProvider } from '../providers/railway/railwayProvider';
 import { renderProvider } from '../providers/render/renderProvider';
 import { slackProvider } from '../providers/slack/slackProvider';
 import { teamsProvider } from '../providers/teams/teamsProvider';
+import { xaiProvider } from '../providers/xai/xaiProvider';
 
 export const providers: ProviderDefinition[] = [
   slackProvider,
@@ -38,6 +40,7 @@ export const providers: ProviderDefinition[] = [
   anthropicProvider,
   openaiProvider,
   geminiApiProvider,
+  xaiProvider,
   litellmProvider,
   archiveProvider,
   foundryProvider,
@@ -50,5 +53,6 @@ export const providers: ProviderDefinition[] = [
   claudeProvider,
   codexProvider,
   geminiProvider,
+  grokProvider,
   museProvider,
 ];

@@ -1,6 +1,6 @@
 import { expect, it } from 'bun:test';
 import { SignetHttpError } from '@inixiative/signet';
-import { resolveProjectRun } from '../src/providers/models/projectRun';
+import { resolveProjectRun, runGatewayPath } from '../src/providers/models/projectRun';
 
 const id = Bun.randomUUIDv7(),
   enrollmentId = Bun.randomUUIDv7(),
@@ -163,9 +163,14 @@ it.each([
   'claude',
   'codex',
   'gemini',
+  'grok',
 ] as const)('refuses a run that would be handed a %s login', async (runtime) => {
   const client = harness({ gatewayPath: '/api/v1/access/releaseSubscription' });
   const account = { ...preference, runtime, authentication: 'subscription' as const };
   await expect(resolveProjectRun(client, { ...request, preferences: [account] })).rejects.toThrow();
   expect(client.calls).toEqual(['resolveRun', 'revokeRun']);
+});
+it('routes grok api-key runs through /v1 and leaves uncaptured grok subscriptions off the proxy', () => {
+  expect(runGatewayPath(id, 'grok', 'api-key')).toBe(`/api/v1/access/gateway/${id}/v1`);
+  expect(runGatewayPath(id, 'grok', 'subscription')).toBe('/api/v1/access/releaseSubscription');
 });

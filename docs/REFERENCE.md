@@ -38,10 +38,12 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 | `anthropic` | Inference | `apiKey`, `bearer` | `model` | `inference.create` | `inferenceProtocols: ['messages']` |
 | `openai` | Inference | `apiKey`, `bearer` | `model` | `inference.create` | `inferenceProtocols: ['responses']` |
 | `geminiApi` | Inference | `apiKey` | `model` | `inference.create` | `inferenceProtocols: ['generateContent']` |
+| `xai` | Inference | `apiKey`, `bearer` | `model` | `inference.create` | `inferenceProtocols: ['responses']` |
 | `litellm` | Inference | `apiKey` | `model` | `inference.create` | `inferenceProtocols: ['messages', 'responses', 'generateContent']`; configured `{ url }` |
 | `claude` | Subscription | `bearer` | `subscription` | `subscription.use` | `subscription: true`, scope `user:inference` |
 | `codex` | Subscription | `oauth2` | `subscription` | `subscription.use` | `subscription: true`, scopes `openid`, `offline_access` |
 | `gemini` | Subscription | `oauth2` | `subscription` | `subscription.use` | `subscription: true`, `refreshTokenRotates: false`, `renewedByOwnProgram: true` |
+| `grok` | Subscription | `oauth2` | `subscription` | `subscription.use` | `subscription: true`, `renewedByOwnProgram: true` |
 | `muse` | Subscription | `bearer` | `subscription` | `subscription.use` | `subscription: true` |
 | `railway` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
 | `render` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
@@ -49,7 +51,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 | `foundry` | Inbound app | none | `conversation` | `thread.read`, `thread.prompt`, `thread.floor`, `prompt.resolve`, plus 7 held conversation permissions (`member.*`, `agent.*`) | `inbound: true`, `delivery: 'installationSocket'` |
 | `oracle` | Inbound app | none | none | none | `inbound: true`, `integrationFamily: 'inixiative'` |
 
-`src/catalog/providers.ts` exports 25 definitions total (the 24 public definitions above plus one additional `installationSocket` relayed provider in the `inixiative` family).
+`src/catalog/providers.ts` exports 27 definitions total (the 26 public definitions above plus one additional `installationSocket` relayed provider in the `inixiative` family).
 
 ### Catalog lookup helpers (`src/catalog/`)
 
@@ -84,7 +86,7 @@ integrationBaseUrlSchema.parse('https://archive.example.com/api');
 
 | Schema registry | Default for other providers | Provider-specific overrides |
 | --- | --- | --- |
-| `resourceExternalIdSchemas` | `^[a-zA-Z0-9_:@.-]+$` (1-250 chars, refusing `.` and `..`) | `githubOrganization` / `githubUser`: numeric string (`^[1-9][0-9]{0,18}$`); `foundry`: `threadIdSchema` (`^[A-Za-z0-9_-]{1,128}$`); `anthropic`, `openai`, `geminiApi`, `litellm`: `modelIdSchema` (`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$`) |
+| `resourceExternalIdSchemas` | `^[a-zA-Z0-9_:@.-]+$` (1-250 chars, refusing `.` and `..`) | `githubOrganization` / `githubUser`: numeric string (`^[1-9][0-9]{0,18}$`); `foundry`: `threadIdSchema` (`^[A-Za-z0-9_-]{1,128}$`); `anthropic`, `openai`, `geminiApi`, `xai`, `litellm`: `modelIdSchema` (`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$`) |
 | `resourceMetadataSchemas` | `z.strictObject({})` | `teams`: `{ teamId: z.uuid() }`; `githubOrganization` / `githubUser`: `{ fullName: githubRepositoryNameSchema }` |
 | `integrationConfigurationSchemas` | `z.strictObject({})` | `jira` / `confluence`: `{ cloudId: z.uuid() }`; `archive`: `archiveConfigurationSchema` (`{ url: integrationBaseUrlSchema }`); `litellm`: `{ url: integrationBaseUrlSchema }` |
 
@@ -126,14 +128,14 @@ For `bearer`, `oauth2`, and `clientCredentials`, `credentialAuth({ provider, met
 | `discord` | `Authorization` | `Bot ` |
 | `anthropic` | `x-api-key` | none |
 | `geminiApi` | `x-goog-api-key` | none |
-| `openai`, `litellm` | `Authorization` | `Bearer ` |
+| `openai`, `xai`, `litellm` | `Authorization` | `Bearer ` |
 | `linear` (and fallback) | `Authorization` | none |
 
 Tokens are checked against `credentialSecretSchema.shape.token` (1-16,000 chars, no `\r` or `\n`) on every invocation.
 
 ### `refreshProviderCredential` and `mintProviderCredential`
 
-- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`). Providers marked `renewedByOwnProgram: true` (`gemini`) delegate to `client.refreshWithOwnProgram({ provider, secret })` (throwing `renewal_unsupported` when omitted).
+- **OAuth refresh endpoints:** `slack` (form), `google` family (form, non-rotating), `github` family (form, rotating), `linear` (form, rotating), `teams` (form to `login.microsoftonline.com/<tenantId>/oauth2/v2.0/token`), `atlassian` family (JSON, rotating), `notion` (JSON with HTTP Basic auth and `Notion-Version` header, rotating, nullable `expiresIn`), and `codex` (JSON public client without `clientSecret`, rotating, JWT `exp` fallback for `expiresIn`). Providers marked `renewedByOwnProgram: true` (`gemini`, `grok`) delegate to `client.refreshWithOwnProgram({ provider, secret })` (throwing `renewal_unsupported` when omitted).
 - **GitHub App installation tokens:** when `secret.clientCredentials` is set (or calling `mintProviderCredential` directly), `providerAppAuth` signs a fresh GitHub App JWT with `githubAppAuth({ appId, privateKey })` and calls `createGithubInstallationToken` for `clientCredentials.subjectId`.
 - **Google OAuth helpers (`src/providers/google/auth/`):** `buildGoogleAuthorizationUrl` builds a PKCE (`S256`) offline consent URL merging `oauthScopes` for the requested Google products (`gmail`, `drive`) plus `openid email`; `verifyGoogleIdToken(idToken, clientId)` validates `iss`, `aud`, `sub`, `email`, and `email_verified === true`.
 
@@ -196,8 +198,9 @@ Public provider wire contract modules re-exported from `@inixiative/integrations
 Subpath-only runtime helpers (not re-exported from the root barrel):
 
 - `ThreadHostExtension` (`@inixiative/integrations/providers/foundry/threadHostExtension`) and `attachThreadStreams` (`@inixiative/integrations/providers/foundry/attachThreadStreams`) for `InstallationSocket` hosts serving Foundry conversation threads.
-- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, `ProjectRunPreference` and `ProjectRunSignIn` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post' | 'url'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `signIn` and `hasEnded` handles. `hasEnded` asks the server for the same run again: true when it refuses, so a long-lived host knows to stop and start again; a server that can't be reached is not a refusal. `signIn` answers what the run's agent runs on — Kingdom's gateway with a token that lasts as long as the run, as `access` in the shape `@inixiative/agent-session` takes — and when that ends. Every supported subscription (`claude`, `codex`, `gemini`) runs through the gateway; a run offered a released login is refused.
-- `subscriptionEndpoints` (`@inixiative/integrations/providers/models/subscriptionEndpoints`): the protocol and address a provider's own program uses on a subscription, for a proxy that puts your own login on your own calls. A runtime with no entry can't go through a proxy yet.
+- `resolveProjectRun(client, { projectId, enrollmentId, preferences, minRemainingMs })`, `runGatewayPath`, `InvalidProjectRun`, `ProjectRunPreference` and `ProjectRunSignIn` (`@inixiative/integrations/providers/models/projectRun`): takes a `@inixiative/signet` `SignetClient` (`Pick<SignetClient, 'post' | 'url'>`), posts `resolveRun` to the Signet server once per preference, advances to the next preference only on a `503` `capacity_unavailable` refusal, and returns bound `revoke`, `signIn` and `hasEnded` handles. `hasEnded` asks the server for the same run again: true when it refuses, so a long-lived host knows to stop and start again; a server that can't be reached is not a refusal. `signIn` answers what the run's agent runs on — Kingdom's gateway with a token that lasts as long as the run, as `access` in the shape `@inixiative/agent-session` takes — and when that ends. Proxied subscriptions (`claude`, `codex`, `gemini`) and all API-key runs go through the gateway; a run offered a released login is refused.
+- `subscriptionEndpoints` (`@inixiative/integrations/providers/models/subscriptionEndpoints`): the protocol and address a provider's own program uses on a subscription, for a proxy that puts your own login on your own calls. A runtime with no entry (`muse`, `grok` pending capture) can't go through a proxy yet.
+- `runtimeForProvider` (`@inixiative/integrations/providers/models/runtimeForProvider`) and `apiKeyProviderForRuntime` (`@inixiative/integrations/providers/models/apiKeyProviderForRuntime`): map between a model provider (`anthropic`/`claude`, `openai`/`codex`, `geminiApi`/`gemini`, `xai`/`grok`, plus protocol fallback for `litellm`) and its agent runtime without conflating providers that share an inference protocol.
 
 ## `ApiError` codes
 
