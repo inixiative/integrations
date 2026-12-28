@@ -176,3 +176,25 @@ it('sends every runtime with an endpoint through the gateway, and releases only 
     expect(runGatewayPath(id, 'grok', authentication)).toBe(`/api/v1/access/gateway/${id}/v1`);
   expect(runGatewayPath(id, 'muse', 'subscription')).toBe('/api/v1/access/releaseSubscription');
 });
+
+it('forwards taskId on resolveRun and hasEnded for task-scoped Signets', async () => {
+  const taskId = Bun.randomUUIDv7();
+  const bodies: unknown[] = [];
+  const base = harness();
+  const run = await resolveProjectRun(
+    {
+      url: base.url,
+      post: async (action, body) => {
+        bodies.push({ action, body });
+        return base.post(action, body);
+      },
+    },
+    { ...request, taskId },
+  );
+  expect(await run.hasEnded()).toBe(false);
+  expect(bodies).toHaveLength(2);
+  for (const call of bodies as { action: string; body: { taskId?: string } }[]) {
+    expect(call.action).toBe('resolveRun');
+    expect(call.body.taskId).toBe(taskId);
+  }
+});

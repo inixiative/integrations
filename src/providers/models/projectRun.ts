@@ -35,11 +35,13 @@ export async function resolveProjectRun(
     projectId,
     enrollmentId,
     preferences,
+    taskId,
     minRemainingMs = 0,
   }: {
     projectId: string;
     enrollmentId: string;
     preferences: readonly ProjectRunPreference[];
+    taskId?: string;
     minRemainingMs?: number;
   },
 ) {
@@ -50,9 +52,10 @@ export async function resolveProjectRun(
       ...choice,
       ...(resources ? { capacityIds: resources.map((r) => r.id) } : {}),
     };
+    const payload = { runId, selection, ...(taskId ? { taskId } : {}) };
     let envelope: unknown;
     try {
-      envelope = await client.post('resolveRun', { runId, selection });
+      envelope = await client.post('resolveRun', payload);
     } catch (error) {
       if (
         index + 1 < preferences.length &&
@@ -117,7 +120,7 @@ export async function resolveProjectRun(
       });
     /** Whether Kingdom has ended the run: it was revoked, or its login or Signet left the project. After any other failure to ask, no. */
     const hasEnded = () =>
-      client.post('resolveRun', { runId, selection }).then(
+      client.post('resolveRun', payload).then(
         () => false,
         (error: unknown) => error instanceof SignetHttpError && [401, 403].includes(error.status),
       );
