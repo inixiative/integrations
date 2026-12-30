@@ -34,12 +34,7 @@ const entrySchema = z
     mode: githubTreeEntryModeSchema,
     type: githubTreeEntryTypeSchema,
     sha: gitObjectIdSchema,
-    size: z
-      .number()
-      .int()
-      .min(0)
-      .max(512 * 1024)
-      .optional(),
+    size: z.number().int().min(0).optional(),
   })
   .refine((entry) => githubTreeEntryTypeForMode[entry.mode] === entry.type);
 
