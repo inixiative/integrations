@@ -210,10 +210,11 @@ describe('GitHub scoped immutable reads', () => {
     ])
       await expect(read(value, 'trees.read')).rejects.toThrow('provider_invalid_response');
   });
-  it('returns symlink and submodule entries so one of them cannot hide a whole directory', async () => {
+  it('returns symlink, submodule and large-file entries so one of them cannot hide a whole directory', async () => {
     for (const listing of [
       [entry, { ...entry, path: 'link.ts', mode: '120000' }],
       [entry, { ...entry, path: 'vendor', mode: '160000', type: 'commit' }],
+      [entry, { ...entry, path: 'pnpm-lock.yaml', size: 1024 * 1024 }],
     ]) {
       const directory = { ...tree, tree: listing };
       expect(await read(directory, 'trees.read')).toEqual(directory);
