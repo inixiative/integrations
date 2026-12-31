@@ -10,6 +10,13 @@ export const slackProvider: ProviderDefinition = {
   name: 'Slack',
   documentationUrl: 'https://docs.slack.dev/reference/methods/conversations.history/',
   authMethods: ['bearer', 'oauth2'],
+  oauth: {
+    authorizeUrl: 'https://slack.com/oauth/v2/authorize',
+    tokenUrl: 'https://slack.com/api/oauth.v2.access',
+    refreshTokenRotates: true,
+    scopeSeparator: ',',
+  },
+  oauthScopes: ['channels:read', 'groups:read', 'channels:history', 'groups:history'],
   apiBaseUrl: slackApiBaseUrl,
   operations: [
     ...catalogOperations(slackOperations),

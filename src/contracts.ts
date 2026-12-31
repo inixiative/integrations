@@ -82,15 +82,21 @@ export const providerSchema = z.enum([
 ]);
 export const integrationFamilySchema = z.enum(['google', 'github', 'atlassian', 'inixiative']);
 export type IntegrationFamily = z.infer<typeof integrationFamilySchema>;
+export const oauthEndpointsSchema = z.object({
+  authorizeUrl: z.url(),
+  tokenUrl: z.url(),
+  refreshTokenRotates: z.boolean(),
+  scopeSeparator: z.enum([' ', ',']).optional(),
+});
+export type OAuthEndpoints = z.infer<typeof oauthEndpointsSchema>;
+
 export const integrationFamilyDefinitionSchema = z
   .object({
     key: integrationFamilySchema,
     name: z.string(),
     documentationUrl: z.url(),
     authMethods: z.array(credentialMethodSchema),
-    oauth: z
-      .object({ authorizeUrl: z.url(), tokenUrl: z.url(), refreshTokenRotates: z.boolean() })
-      .optional(),
+    oauth: oauthEndpointsSchema.optional(),
   })
   .refine((definition) => !definition.authMethods.includes('oauth2') || definition.oauth, {
     message: 'an integration family with oauth2 auth needs its OAuth endpoints',
@@ -109,6 +115,7 @@ export const providerDefinitionSchema = z
     subscription: z.boolean().optional(),
     inferenceProtocols: z.array(inferenceProtocolSchema).min(1).optional(),
     integrationFamily: integrationFamilySchema.optional(),
+    oauth: oauthEndpointsSchema.optional(),
     oauthScopes: z.array(z.string()).optional(),
     refreshTokenRotates: z.boolean().optional(),
     renewedByOwnProgram: z.boolean().optional(),

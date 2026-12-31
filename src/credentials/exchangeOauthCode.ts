@@ -1,9 +1,10 @@
 import { ApiError, type ApiSend } from '@inixiative/api-client';
 import type { ApiOperationOptions } from '@inixiative/api-client/operation';
 import { z } from 'zod';
-import { integrationFamilyDefinition } from '../catalog/integrationFamilyDefinition';
-import type { IntegrationFamily, OAuthClient } from '../contracts';
+import { oauthConfigOf } from '../catalog/oauthConfigOf';
+import type { OAuthClient } from '../contracts';
 import { providerExchangeTimeoutMs } from './providerExchangeTimeoutMs';
+import type { RenewalOwner } from './renewalOwner';
 import { requestOauthToken } from './requestOauthToken';
 
 const tokenResponseSchema = z.object({
@@ -22,17 +23,18 @@ const exchangeError = (error: unknown) =>
 
 export const exchangeOauthCode = async (
   { app, send }: { app: OAuthClient; send?: ApiSend },
-  input: {
-    integrationFamily: IntegrationFamily;
+  input: RenewalOwner & {
     code: string;
     codeVerifier?: string;
     redirectUri?: string;
   },
   options?: ApiOperationOptions,
 ) => {
-  const tokenUrl = z
-    .url()
-    .parse(integrationFamilyDefinition(input.integrationFamily)?.oauth?.tokenUrl);
+  const owner: RenewalOwner =
+    'integrationFamily' in input
+      ? { integrationFamily: input.integrationFamily }
+      : { provider: input.provider };
+  const tokenUrl = z.url().parse(oauthConfigOf(owner)?.tokenUrl);
   const answer = await requestOauthToken(
     { baseUrl: tokenUrl, send },
     {
@@ -50,6 +52,9 @@ export const exchangeOauthCode = async (
   ).catch((error: unknown) => {
     throw exchangeError(error);
   });
+  if ('provider' in owner && owner.provider === 'slack' && answer.ok !== true) {
+    throw new ApiError('code_exchange_failed', 502);
+  }
   const parsed = tokenResponseSchema.safeParse(answer);
   if (!parsed.success) throw new ApiError('code_exchange_failed', 502);
   return {

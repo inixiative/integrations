@@ -8,6 +8,7 @@ import {
 import { z } from 'zod';
 import { findProvider } from '../catalog/findProvider';
 import { integrationFamilyDefinition } from '../catalog/integrationFamilyDefinition';
+import { oauthConfigOf } from '../catalog/oauthConfigOf';
 import {
   type CredentialSecret,
   credentialSecretSchema,
@@ -47,8 +48,18 @@ const renewalEndpointKey = (owner: RenewalOwner): Provider | IntegrationFamily =
     : owner.provider;
 };
 
-const familyTokenUrl = (integrationFamily: IntegrationFamily) =>
-  z.url().parse(integrationFamilyDefinition(integrationFamily)?.oauth?.tokenUrl);
+const ownerTokenUrl = (owner: Provider | IntegrationFamily) => {
+  const parsedProvider = providerSchema.safeParse(owner);
+  return z
+    .url()
+    .parse(
+      oauthConfigOf(
+        parsedProvider.success
+          ? { provider: parsedProvider.data }
+          : { integrationFamily: owner as IntegrationFamily },
+      )?.tokenUrl,
+    );
+};
 
 type RefreshRequest = {
   tokenUrl: string;
@@ -77,12 +88,10 @@ const refreshRequest = (
   };
   switch (provider) {
     case 'slack':
-      return { tokenUrl: 'https://slack.com/api/oauth.v2.access', encoding: 'form', fields };
     case 'github':
     case 'google':
-      return { tokenUrl: familyTokenUrl(provider), encoding: 'form', fields };
     case 'linear':
-      return { tokenUrl: 'https://api.linear.app/oauth/token', encoding: 'form', fields };
+      return { tokenUrl: ownerTokenUrl(provider), encoding: 'form', fields };
     case 'teams':
       return {
         tokenUrl: `https://login.microsoftonline.com/${z.uuid().parse(tenantId)}/oauth2/v2.0/token`,
@@ -90,7 +99,7 @@ const refreshRequest = (
         fields,
       };
     case 'atlassian':
-      return { tokenUrl: familyTokenUrl(provider), encoding: 'json', fields };
+      return { tokenUrl: ownerTokenUrl(provider), encoding: 'json', fields };
     case 'notion':
       return {
         tokenUrl: 'https://api.notion.com/v1/oauth/token',
