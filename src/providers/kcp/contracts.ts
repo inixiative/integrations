@@ -103,13 +103,17 @@ export const kcpInputSchemas = {
   'archive.setup': z.strictObject({
     organizationId: z.uuid(),
     projectId: z.uuid(),
+    libraryResourceId: z.uuid().optional(),
     repoPath: kcpPathSchema.optional(),
     confirmCapture: z.boolean().optional(),
+    setupCode: safeLabelSchema(32).optional(),
   }),
   'foundry.setup': z.strictObject({
     chorusResourceId: z.uuid(),
     ownerRef: safeLabelSchema(256),
     repository: safeLabelSchema(256).optional(),
+    repoPath: kcpPathSchema.optional(),
+    setupCode: safeLabelSchema(32).optional(),
   }),
   'claudeCode.wire': z.strictObject({
     projectId: z.uuid(),
@@ -173,6 +177,7 @@ export const kcpRelayedOperations = {
       claudeCliAvailable: z.boolean(),
       repoSlug: z.string().max(256).nullable(),
       repoMatched: z.boolean(),
+      matchedRepoPaths: z.array(z.string().max(1024)).max(16).optional(),
       archiveRunning: z.boolean(),
       claudeWired: z.boolean(),
       foundryConnected: z.boolean(),
