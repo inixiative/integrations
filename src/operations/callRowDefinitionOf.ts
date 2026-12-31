@@ -1,5 +1,6 @@
 import { findProvider } from '../catalog/findProvider';
 import { providerSchema } from '../contracts';
+import { kcpCallRowDefinitions } from '../providers/kcp/contracts';
 import { subscriptionCallRowDefinitions } from '../providers/models/contracts';
 import { findProviderOperation } from './findProviderOperation';
 import type { ProviderOperationMeta } from './providerOperationMeta';
@@ -17,6 +18,9 @@ export const callRowDefinitionOf = (
     findProvider(parsed.data)?.subscription
   ) {
     return subscriptionCallRowDefinitions['subscription.use'];
+  }
+  if (parsed.success && parsed.data === 'kcp' && Object.hasOwn(kcpCallRowDefinitions, operation)) {
+    return kcpCallRowDefinitions[operation as keyof typeof kcpCallRowDefinitions];
   }
   return undefined;
 };

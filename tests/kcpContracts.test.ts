@@ -11,25 +11,28 @@ import { findProvider } from '../src/catalog/findProvider';
 import {
   calledRelayedOperationSchema,
   kcpCallRowDefinitions,
+  kcpCommandNameSchema,
+  kcpCommandTimeoutLimitMs,
   kcpDeviceResourceKind,
   kcpInputSchemas,
   kcpOperationSchema,
+  kcpPathSchema,
   kcpRelayedOperations,
-  kcpSetupOperations,
   providerSchema,
   relayedOperationRequestFrameSchema,
   relayedOperationResponseFrameSchema,
   validateKcpGrantLens,
 } from '../src/contracts';
+import { callRowDefinitionOf } from '../src/operations/callRowDefinitionOf';
 
 const str = { kind: 'scalar' as const, type: 'String' as const, isRequired: true };
-const kcpOperationsLens = createOperationsLens({
+
+/** Standard Boolean-leaf operations lens (matches Kingdom's `operationsLensOf`). */
+const booleanLeafOperationsLens = createOperationsLens({
   model: 'KcpDeviceOperation',
   operations: kcpOperationSchema.options,
-  rowModel: (op) =>
-    op === 'command.run' ? kcpCallRowDefinitions['command.run'].model : 'KcpDeviceCall',
+  rowModel: (op) => (op === 'command.run' ? kcpCallRowDefinitions['command.run'].model : undefined),
   rowModels: {
-    KcpDeviceCall: {},
     [kcpCallRowDefinitions['command.run'].model]: {
       command: str,
       cwd: str,
@@ -38,7 +41,7 @@ const kcpOperationsLens = createOperationsLens({
 });
 
 describe('kcp provider & relayed contracts', () => {
-  it('registers kcp as an inbound installationSocket provider on the device resource kind', () => {
+  it('registers kcp as an inbound installationSocket provider and wires callRowDefinitionOf', () => {
     expect(providerSchema.safeParse('kcp').success).toBe(true);
     const provider = findProvider('kcp');
     expect(provider).toMatchObject({
@@ -53,44 +56,51 @@ describe('kcp provider & relayed contracts', () => {
     for (const op of kcpOperationSchema.options) {
       expect(calledRelayedOperationSchema.safeParse(op).success).toBe(true);
     }
+    expect(callRowDefinitionOf('kcp', 'command.run')).toBe(kcpCallRowDefinitions['command.run']);
+    expect(callRowDefinitionOf('kcp', 'device.inspect')).toBeUndefined();
   });
 
-  it('excludes command.run from the premade onboarding setup operations', () => {
-    expect(kcpSetupOperations).toEqual([
-      'device.inspect',
-      'archive.setup',
-      'foundry.setup',
-      'claudeCode.wire',
-    ]);
-    expect((kcpSetupOperations as readonly string[]).includes('command.run')).toBe(false);
-  });
+  it('rejects command path prefixes, traversal, bidi/control chars, and oversized timeouts', () => {
+    for (const badCommand of [
+      '/bin/sh',
+      './sh',
+      'git/../../bin/sh',
+      'sh ',
+      ' sh',
+      'sh -c id',
+      'git\nrm',
+      'git\u202e',
+      '.',
+      '..',
+    ]) {
+      expect(kcpCommandNameSchema.safeParse(badCommand).success).toBe(false);
+    }
+    expect(kcpCommandNameSchema.safeParse('git').success).toBe(true);
+    expect(kcpCommandNameSchema.safeParse('claude-code').success).toBe(true);
 
-  it('validates relayed request and response frames for command.run and rejects control chars', () => {
-    const reqSchema = relayedOperationRequestFrameSchema('command.run');
-    const resSchema = relayedOperationResponseFrameSchema('command.run');
-    const requestId = crypto.randomUUID();
-    const signetId = crypto.randomUUID();
-    const deviceId = crypto.randomUUID();
-
-    expect(
-      reqSchema.safeParse({
-        type: 'operation.request',
-        requestId,
-        signetId,
-        acceptedRevision: 1,
-        deviceId,
-        operation: 'command.run',
-        input: { command: 'git', args: ['status', '--short'], cwd: '/Users/dev/erp' },
-      }).success,
-    ).toBe(true);
+    for (const badPath of [
+      '../etc',
+      '.',
+      '..',
+      '/Users/dev/erp/../../../etc',
+      '/Users/dev/erp\\..\\etc',
+      '/Users/dev/erp//sub',
+      '/Users/dev/erp/',
+      '/Users/dev/erp\u202e',
+      '   ',
+    ]) {
+      expect(kcpPathSchema.safeParse(badPath).success).toBe(false);
+    }
+    expect(kcpPathSchema.safeParse('/Users/dev/erp').success).toBe(true);
+    expect(kcpPathSchema.safeParse('/').success).toBe(true);
 
     expect(
       kcpInputSchemas['command.run'].safeParse({
-        command: 'git\nrm -rf /',
+        command: 'git',
         args: [],
+        timeoutMs: kcpCommandTimeoutLimitMs + 1,
       }).success,
     ).toBe(false);
-
     expect(
       kcpInputSchemas['command.run'].safeParse({
         command: 'git',
@@ -98,6 +108,20 @@ describe('kcp provider & relayed contracts', () => {
       }).success,
     ).toBe(false);
 
+    const reqSchema = relayedOperationRequestFrameSchema('command.run');
+    const resSchema = relayedOperationResponseFrameSchema('command.run');
+    const requestId = crypto.randomUUID();
+    expect(
+      reqSchema.safeParse({
+        type: 'operation.request',
+        requestId,
+        signetId: crypto.randomUUID(),
+        acceptedRevision: 1,
+        deviceId: crypto.randomUUID(),
+        operation: 'command.run',
+        input: { command: 'git', args: ['status'], cwd: '/Users/dev/erp' },
+      }).success,
+    ).toBe(true);
     expect(
       resSchema.safeParse({
         action: 'operation.response',
@@ -108,14 +132,19 @@ describe('kcp provider & relayed contracts', () => {
         },
       }).success,
     ).toBe(true);
-
     expect(Object.keys(kcpRelayedOperations)).toEqual([...kcpOperationSchema.options]);
   });
 
-  it('narrows command.run by command and cwd via KcpCommandCall Signet lens', () => {
-    const narrowed = composeGrantLensChain(kcpOperationsLens, [
+  it('narrows command.run by command and canonical cwd on a standard Boolean-leaf operations lens', () => {
+    const unnarrowed = composeGrantLensChain(booleanLeafOperationsLens, []);
+    expect(
+      validateKcpGrantLens({ full: false, operations: ['device.inspect'] }, unnarrowed).ok,
+    ).toBe(true);
+    expect(validateKcpGrantLens({ full: true }, unnarrowed).ok).toBe(true);
+
+    const narrowed = composeGrantLensChain(booleanLeafOperationsLens, [
       {
-        root: narrowEveryOperationBranch(kcpOperationSchema.options),
+        root: narrowEveryOperationBranch(['command.run']),
         mapDefaults: {
           [operationsMapName]: {
             models: {
@@ -123,7 +152,12 @@ describe('kcp provider & relayed contracts', () => {
                 where: {
                   all: [
                     { field: 'command', operator: Operator.in, value: ['git', 'pnpm'] },
-                    { field: 'cwd', operator: Operator.startsWith, value: '/Users/dev/erp' },
+                    {
+                      any: [
+                        { field: 'cwd', operator: Operator.equals, value: '/Users/dev/erp' },
+                        { field: 'cwd', operator: Operator.startsWith, value: '/Users/dev/erp/' },
+                      ],
+                    },
                   ],
                 },
               },
@@ -136,42 +170,46 @@ describe('kcp provider & relayed contracts', () => {
     expect(validateKcpGrantLens({ full: false, operations: ['command.run'] }, narrowed).ok).toBe(
       true,
     );
+    expect(validateKcpGrantLens({ full: true }, narrowed).ok).toBe(true);
 
-    const allowedRow = kcpCallRowDefinitions['command.run'].rows({
+    const allowedRoot = kcpCallRowDefinitions['command.run'].rows({
       command: 'pnpm',
       args: ['test'],
       cwd: '/Users/dev/erp',
+    });
+    const allowedChild = kcpCallRowDefinitions['command.run'].rows({
+      command: 'git',
+      args: ['status'],
+      cwd: '/Users/dev/erp/packages/api',
+    });
+    const siblingDir = kcpCallRowDefinitions['command.run'].rows({
+      command: 'git',
+      args: ['status'],
+      cwd: '/Users/dev/erp-secrets',
     });
     const wrongCommand = kcpCallRowDefinitions['command.run'].rows({
       command: 'rm',
       args: ['-rf', '.'],
       cwd: '/Users/dev/erp',
     });
-    const wrongCwd = kcpCallRowDefinitions['command.run'].rows({
-      command: 'git',
-      args: ['status'],
-      cwd: '/etc',
-    });
 
-    expect(projectOperationRows(narrowed.lens, 'command.run', allowedRow)).toEqual(allowedRow);
+    expect(projectOperationRows(narrowed.lens, 'command.run', allowedRoot)).toEqual(allowedRoot);
+    expect(projectOperationRows(narrowed.lens, 'command.run', allowedChild)).toEqual(allowedChild);
+    expect(projectOperationRows(narrowed.lens, 'command.run', siblingDir)).toEqual([]);
     expect(projectOperationRows(narrowed.lens, 'command.run', wrongCommand)).toEqual([]);
-    expect(projectOperationRows(narrowed.lens, 'command.run', wrongCwd)).toEqual([]);
 
-    expect(() =>
-      composeGrantLensChain(kcpOperationsLens, [
-        {
-          root: narrowEveryOperationBranch(kcpOperationSchema.options, (leaf) =>
-            leaf === 'device.inspect'
-              ? { where: { field: 'command', operator: Operator.equals, value: 'git' } }
-              : {},
-          ),
+    const filteredBooleanAncestor = composeGrantLensChain(booleanLeafOperationsLens, [
+      {
+        root: {
+          relations: {
+            device: { where: { field: 'inspect', operator: Operator.equals, value: true } },
+          },
         },
-      ]),
-    ).toThrow(/does not resolve/);
-
-    const unnarrowed = composeGrantLensChain(kcpOperationsLens, []);
+      },
+    ]);
     expect(
-      validateKcpGrantLens({ full: false, operations: ['device.inspect'] }, unnarrowed).ok,
-    ).toBe(true);
+      validateKcpGrantLens({ full: false, operations: ['device.inspect'] }, filteredBooleanAncestor)
+        .ok,
+    ).toBe(false);
   });
 });
