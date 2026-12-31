@@ -9,6 +9,13 @@ export const linearProvider: ProviderDefinition = {
   name: 'Linear',
   documentationUrl: 'https://linear.app/developers/graphql',
   authMethods: ['apiKey', 'bearer', 'oauth2'],
+  oauth: {
+    authorizeUrl: 'https://linear.app/oauth/authorize',
+    tokenUrl: 'https://api.linear.app/oauth/token',
+    refreshTokenRotates: true,
+    scopeSeparator: ',',
+  },
+  oauthScopes: ['read'],
   apiBaseUrl: linearApiBaseUrl,
   operations: [...catalogOperations(linearOperations), ...linearTeam.events],
   syncedResourceKinds: [linearTeam.kind],
