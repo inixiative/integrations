@@ -69,6 +69,7 @@ export const providerSchema = z.enum([
   'githubOrganization',
   'githubUser',
   'foundry',
+  'kcp',
   'oracle',
   'chorus',
   'railway',
@@ -134,6 +135,7 @@ export * from './providers/archive/contracts';
 export * from './providers/chorus/contracts';
 export * from './providers/foundry/contracts';
 export * from './providers/github/contracts';
+export * from './providers/kcp/contracts';
 export * from './providers/models/contracts';
 export * from './providers/relayedContracts';
 

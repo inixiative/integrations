@@ -13,10 +13,12 @@ import {
 import { z } from 'zod';
 import { chorusOperationSchema, chorusRelayedOperations } from './chorus/contracts';
 import { threadOperationSchema, threadRelayedOperations } from './foundry/contracts';
+import { kcpOperationSchema, kcpRelayedOperations } from './kcp/contracts';
 
 export const relayedOperations = {
   ...threadRelayedOperations,
   ...chorusRelayedOperations,
+  ...kcpRelayedOperations,
 } as const satisfies RelayedOperationCatalog;
 
 type RelayedOperationTable = typeof relayedOperations;
@@ -30,6 +32,7 @@ export const relayedOperationSchema = z.enum(
 export const calledRelayedOperationSchema = z.enum([
   ...threadOperationSchema.options,
   ...chorusOperationSchema.options,
+  ...kcpOperationSchema.options,
 ]);
 export type CalledRelayedOperation = z.infer<typeof calledRelayedOperationSchema>;
 

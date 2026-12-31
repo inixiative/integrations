@@ -15,6 +15,7 @@ import { githubUserProvider } from '../providers/github/githubUserProvider';
 import { gmailProvider } from '../providers/gmail/gmailProvider';
 import { grokProvider } from '../providers/grok/grokProvider';
 import { jiraProvider } from '../providers/jira/jiraProvider';
+import { kcpProvider } from '../providers/kcp/kcpProvider';
 import { linearProvider } from '../providers/linear/linearProvider';
 import { litellmProvider } from '../providers/litellm/litellmProvider';
 import { museProvider } from '../providers/muse/museProvider';
@@ -44,6 +45,7 @@ export const providers: ProviderDefinition[] = [
   litellmProvider,
   archiveProvider,
   foundryProvider,
+  kcpProvider,
   oracleProvider,
   chorusProvider,
   githubOrganizationProvider,
