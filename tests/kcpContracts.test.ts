@@ -133,6 +133,42 @@ describe('kcp provider & relayed contracts', () => {
       }).success,
     ).toBe(true);
     expect(Object.keys(kcpRelayedOperations)).toEqual([...kcpOperationSchema.options]);
+    expect(
+      kcpInputSchemas['archive.setup'].safeParse({
+        organizationId: crypto.randomUUID(),
+        projectId: crypto.randomUUID(),
+        libraryResourceId: crypto.randomUUID(),
+        repoPath: '/Users/dev/erp',
+        confirmCapture: true,
+        setupCode: 'ABCD-2345',
+      }).success,
+    ).toBe(true);
+    expect(
+      kcpInputSchemas['foundry.setup'].safeParse({
+        chorusResourceId: crypto.randomUUID(),
+        ownerRef: 'OrganizationUser:org',
+        repository: 'owner/erp',
+        repoPath: '/Users/dev/erp',
+        setupCode: 'ABCD-2345',
+      }).success,
+    ).toBe(true);
+    expect(
+      kcpRelayedOperations['device.inspect'].result.safeParse({
+        platform: 'darwin',
+        hostname: 'mac',
+        cwd: '/Users/dev',
+        nodeVersion: 'v22.0.0',
+        bunInstalled: true,
+        dockerAvailable: true,
+        claudeCliAvailable: true,
+        repoSlug: null,
+        repoMatched: false,
+        matchedRepoPaths: ['/Users/dev/code/erp'],
+        archiveRunning: false,
+        claudeWired: false,
+        foundryConnected: false,
+      }).success,
+    ).toBe(true);
   });
 
   it('narrows command.run by command and canonical cwd on a standard Boolean-leaf operations lens', () => {
