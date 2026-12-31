@@ -31,6 +31,7 @@ export const providerOperations: Record<Provider, ProviderOperationSet> = {
   litellm: {},
   archive: {},
   foundry: {},
+  kcp: {},
   oracle: {},
   chorus: {},
   railway: {},
