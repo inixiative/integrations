@@ -45,6 +45,9 @@ export const fetchGithubMergeChanges = makeApiOperation({
   key: 'branches.merge.changes',
   idempotent: true,
   response: 'json',
+  // GitHub /compare embeds full file patches in JSON, so large doc PRs exceed the 1 MB default
+  // even though parse reads only filenames and commit SHAs.
+  responseLimitBytes: 16 * 1024 * 1024,
   input: providerOperationInputSchema(
     ['githubOrganization', 'githubUser'],
     repositoryResourceKind,

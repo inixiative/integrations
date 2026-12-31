@@ -88,6 +88,14 @@ describe('what a merge would bring in', () => {
     );
   });
 
+  it('accepts a comparison whose embedded patches exceed the 1 MB default response limit', async () => {
+    expect(
+      await changes({
+        files: [{ filename: 'docs/big.md', patch: `+${'x'.repeat(1_200_000)}` }],
+      }),
+    ).toEqual([{ branch: 'oracle/docs', path: 'docs/big.md' }]);
+  });
+
   it.each([
     ['branch_behind_base', { behind_by: 1 }],
     ['branch_moved', { commits: [commit(side, base)] }],
