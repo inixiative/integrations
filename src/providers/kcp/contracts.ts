@@ -70,11 +70,37 @@ export const kcpPathSchema = z
 export const kcpOutputLimit = 64_000;
 export const kcpCommandTimeoutLimitMs = 120_000;
 
+export const kcpDaemonServiceSchema = z.enum(['foundry', 'archive', 'kcp']);
+export type KcpDaemonService = z.infer<typeof kcpDaemonServiceSchema>;
+
+export const kcpDaemonAutoUpdateSchema = z.enum(['off', 'check', 'apply']);
+export type KcpDaemonAutoUpdate = z.infer<typeof kcpDaemonAutoUpdateSchema>;
+
+export const kcpDaemonServiceStatusSchema = z.object({
+  id: kcpDaemonServiceSchema,
+  registered: z.boolean(),
+  enabled: z.boolean(),
+  autoUpdate: kcpDaemonAutoUpdateSchema,
+  updateCheckSeconds: z.number().int().min(30).max(86_400),
+  runtime: z.string().max(32).nullable(),
+  runtimeVersion: z.string().max(64).nullable(),
+  stable: z.string().max(128).nullable(),
+  previous: z.string().max(128).nullable(),
+  candidate: z.string().max(128).nullable(),
+  holdReason: z.enum(['stopped', 'terminal', 'bootFailures']).nullable(),
+  runningUnits: z.number().int().min(0).max(32),
+  totalUnits: z.number().int().min(0).max(32),
+});
+export type KcpDaemonServiceStatus = z.infer<typeof kcpDaemonServiceStatusSchema>;
+
 export const kcpOperationSchema = z.enum([
   'device.inspect',
   'archive.setup',
   'foundry.setup',
   'claudeCode.wire',
+  'daemon.status',
+  'daemon.configure',
+  'daemon.update',
   'command.run',
 ]);
 export type KcpOperation = z.infer<typeof kcpOperationSchema>;
@@ -85,6 +111,9 @@ export const kcpSetupOperations = [
   'archive.setup',
   'foundry.setup',
   'claudeCode.wire',
+  'daemon.status',
+  'daemon.configure',
+  'daemon.update',
 ] as const satisfies readonly KcpOperation[];
 
 export const kcpOperationNames: Record<KcpOperation, string> = {
@@ -92,6 +121,11 @@ export const kcpOperationNames: Record<KcpOperation, string> = {
   'archive.setup': 'Set up Local Archive and connect it to Hosted Archive',
   'foundry.setup': 'Connect Foundry ACP to this project Chorus and local editors',
   'claudeCode.wire': 'Wire and verify Claude Code terminal connection for this project',
+  'daemon.status': 'Inspect status, versions, and update settings for local background services',
+  'daemon.configure':
+    'Enable, disable, or change auto-update settings for local background services',
+  'daemon.update':
+    'Trigger an update check/apply for a local background service from blessed releases',
   'command.run': 'Run a command on this device (narrowable by Signet lens)',
 };
 
@@ -120,6 +154,18 @@ export const kcpInputSchemas = {
     chorusResourceId: z.uuid().optional(),
     repoPath: kcpPathSchema.optional(),
     verify: z.boolean().optional(),
+  }),
+  'daemon.status': z.strictObject({
+    service: kcpDaemonServiceSchema.optional(),
+  }),
+  'daemon.configure': z.strictObject({
+    service: kcpDaemonServiceSchema,
+    enabled: z.boolean().optional(),
+    autoUpdate: kcpDaemonAutoUpdateSchema.nullable().optional(),
+    updateCheckSeconds: z.number().int().min(30).max(86_400).nullable().optional(),
+  }),
+  'daemon.update': z.strictObject({
+    service: kcpDaemonServiceSchema,
   }),
   'command.run': z.strictObject({
     command: kcpCommandNameSchema,
@@ -217,6 +263,41 @@ export const kcpRelayedOperations = {
       details: z.string().max(2_000),
     }),
     timeoutMs: 30_000,
+  },
+  'daemon.status': {
+    ...sharedRelayed,
+    input: kcpInputSchemas['daemon.status'],
+    result: z.object({
+      services: z.array(kcpDaemonServiceStatusSchema).max(8),
+    }),
+    timeoutMs: 15_000,
+  },
+  'daemon.configure': {
+    ...sharedRelayed,
+    input: kcpInputSchemas['daemon.configure'],
+    result: z.object({
+      service: kcpDaemonServiceStatusSchema,
+    }),
+    timeoutMs: 30_000,
+  },
+  'daemon.update': {
+    ...sharedRelayed,
+    input: kcpInputSchemas['daemon.update'],
+    result: z.object({
+      service: kcpDaemonServiceSchema,
+      state: z.enum([
+        'queued',
+        'staged',
+        'available',
+        'alreadyCurrent',
+        'disabled',
+        'notInstalled',
+        'failed',
+      ]),
+      target: z.string().max(128).optional(),
+      detail: z.string().max(1_000).optional(),
+    }),
+    timeoutMs: 120_000,
   },
   'command.run': {
     ...sharedRelayed,
