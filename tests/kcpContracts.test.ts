@@ -169,6 +169,26 @@ describe('kcp provider & relayed contracts', () => {
         foundryConnected: false,
       }).success,
     ).toBe(true);
+    expect(kcpInputSchemas['daemon.status'].safeParse({ service: 'kcp' }).success).toBe(true);
+    expect(
+      kcpInputSchemas['daemon.configure'].safeParse({
+        service: 'foundry',
+        enabled: true,
+        autoUpdate: 'apply',
+      }).success,
+    ).toBe(true);
+    expect(
+      kcpInputSchemas['daemon.configure'].safeParse({
+        service: 'unknown',
+      }).success,
+    ).toBe(false);
+    expect(kcpInputSchemas['daemon.update'].safeParse({ service: 'archive' }).success).toBe(true);
+    expect(
+      kcpRelayedOperations['daemon.update'].result.safeParse({
+        service: 'archive',
+        state: 'queued',
+      }).success,
+    ).toBe(true);
   });
 
   it('narrows command.run by command and canonical cwd on a standard Boolean-leaf operations lens', () => {
