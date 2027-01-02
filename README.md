@@ -82,7 +82,7 @@ acceptedCredentialMethods('githubUser');
 | Model inference APIs (5) | `anthropic`, `openai`, `geminiApi`, `xai`, `litellm` | Declared `inference.create` on `model` resources with typed `inferenceProtocols` (`messages`, `responses`, `generateContent`) and shared `modelIdSchema`. |
 | Agent subscriptions (5) | `claude`, `codex`, `gemini`, `grok`, `muse` | Declared `subscription.use` on `subscription` resources with `subscription: true`. |
 | Hosting platforms (2) | `railway`, `render` | Bearer credential catalog definitions for deployment targets. |
-| First-party inbound apps | `archive`, `foundry`, `oracle` | `inbound: true` apps call into your server (this package makes no outbound calls to them): `archive` uses bearer credentials; `foundry` relays conversation contracts over an outbound WebSocket (`installationSocket`); `oracle` is an `inixiative` family entry with no declared operations. |
+| First-party inbound apps | `archive`, `foundry`, `oracle` | `inbound: true` apps call into your server (this package makes no outbound calls to them): `archive` uses bearer credentials; `foundry` relays conversation contracts over an outbound WebSocket (`installationSocket`); `oracle` is an `inixiative` family entry with `delivery: 'kingdom'` (`appraisal.read`, `progress.read`, `jobs.create`). |
 
 `src/catalog/providers.ts` exports 27 definitions total (the 26 listed above plus one additional `installationSocket` relayed provider). See [Provider and operation catalog](./docs/REFERENCE.md#provider-and-operation-catalog) for operation keys, resource kinds, and required scopes.
 

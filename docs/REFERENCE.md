@@ -49,7 +49,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 | `render` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
 | `archive` | Inbound app | `bearer` | `archiveLibrary` | `documents.read`, `documents.entries.read`, `documents.search`, `sessions.write`, `sessions.delete` | `inbound: true`; configured `{ url }` |
 | `foundry` | Inbound app | none | `conversation` | `thread.read`, `thread.prompt`, `thread.floor`, `prompt.resolve`, plus 7 held conversation permissions (`member.*`, `agent.*`) | `inbound: true`, `delivery: 'installationSocket'` |
-| `oracle` | Inbound app | none | none | none | `inbound: true`, `integrationFamily: 'inixiative'` |
+| `oracle` | Inbound app | none | `oracle` | `appraisal.read`, `progress.read`, `jobs.create` | `inbound: true`, `delivery: 'kingdom'`, `integrationFamily: 'inixiative'` |
 
 `src/catalog/providers.ts` exports 27 definitions total (the 26 public definitions above plus one additional `installationSocket` relayed provider in the `inixiative` family).
 
@@ -192,6 +192,7 @@ Public provider wire contract modules re-exported from `@inixiative/integrations
 - **GitHub (`src/providers/github/contracts.ts`):** `githubOperationSchema`, `githubInputSchemas`, `gitObjectIdSchema`, `gitBranchNameSchema`, `repositoryCallRowDefinitions` (`commits.read` -> `{ sha }`, `refs.create` -> `{ branch }`, `commits.create` -> `{ branch, path }`, `branches.update`, `branches.merge` and `pulls.create` -> `{ head, base }`), `validateRepositoryOperationLens`, and `validateRepositoryGrantLens`.
 - **Archive (`src/providers/archive/contracts.ts`):** `archiveOperationSchema`, `archiveFieldSchema`, `archiveInputSchemas`, `archiveSourceOperations`, `validateArchiveOperationLens`, `validateArchiveGrantLens`, `conditionOverArchiveCallFilters`, and `narrowToArchiveCallFields`.
 - **Foundry (`src/providers/foundry/contracts.ts`):** `conversationPermissionSchema`, `conversationActLevel`, `threadOperationSchema`, `threadInputSchemas`, `threadResultSchemas`, `threadRelayedOperations`, `parseThreadView`, and `accessThreadStreamName`.
+- **Oracle (`src/providers/oracle/contracts.ts`):** `oracleResourceKind`, `oracleOperationSchema`, `oracleOperationNames`, `oracleInputSchemas`, `oracleResultSchemas` (`appraisal.read`, `progress.read`, `jobs.create`), and their result schemas. Executed directly by Kingdom (`delivery: 'kingdom'`, as opposed to `delivery: 'installationSocket'` relayed over a host WebSocket).
 - **Models (`src/providers/models/contracts.ts`):** `modelIdSchema`, `modelPreferenceSchema`, and `modelPreferencesSchema`.
 - **Relayed operations (`src/providers/relayedContracts.ts`):** unified `relayedOperations`, `relayedOperationSchema`, and request/response frame schemas.
 

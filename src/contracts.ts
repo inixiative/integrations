@@ -102,6 +102,9 @@ export const integrationFamilyDefinitionSchema = z
     message: 'an integration family with oauth2 auth needs its OAuth endpoints',
   });
 export type IntegrationFamilyDefinition = z.infer<typeof integrationFamilyDefinitionSchema>;
+export const providerDeliverySchema = z.enum(['installationSocket', 'kingdom']);
+export type ProviderDelivery = z.infer<typeof providerDeliverySchema>;
+
 export const providerDefinitionSchema = z
   .object({
     key: providerSchema,
@@ -111,7 +114,7 @@ export const providerDefinitionSchema = z
     apiBaseUrl: z.url({ protocol: /^https$/ }).optional(),
     operations: z.array(catalogOperationSchema),
     inbound: z.boolean().optional(),
-    delivery: z.literal('installationSocket').optional(),
+    delivery: providerDeliverySchema.optional(),
     subscription: z.boolean().optional(),
     inferenceProtocols: z.array(inferenceProtocolSchema).min(1).optional(),
     integrationFamily: integrationFamilySchema.optional(),
@@ -144,6 +147,7 @@ export * from './providers/foundry/contracts';
 export * from './providers/github/contracts';
 export * from './providers/kcp/contracts';
 export * from './providers/models/contracts';
+export * from './providers/oracle/contracts';
 export * from './providers/relayedContracts';
 
 export type ProviderDefinition = z.infer<typeof providerDefinitionSchema> & {

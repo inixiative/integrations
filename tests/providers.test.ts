@@ -169,7 +169,7 @@ describe('the catalog is generated from the operations', () => {
         const declaredElsewhere =
           isUncalledLeaf(operation.key) ||
           definition.key === 'archive' ||
-          definition.delivery === 'installationSocket' ||
+          definition.delivery !== undefined ||
           operation.key === 'inference.create' ||
           operation.key === 'subscription.use';
         expect(declaredElsewhere).toBe(true);
