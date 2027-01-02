@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { gitObjectIdSchema } from '../github/contracts';
 
-/**
- * Customer-facing Oracle operations (Aron, 2027-01-02, R-2027-01-02-03).
- * An Oracle resource represents one project's Oracle (`externalId` = the Kingdom Project ID).
- * Oracle idles to zero between jobs, so Kingdom executes these operations directly against
- * Kingdom-held ManagedFile and database state (`delivery: 'kingdom'`) without waking a Fly box.
- */
+/** Customer-facing Oracle operations served directly by Kingdom (`delivery: 'kingdom'`). */
 export const oracleResourceKind = 'oracle';
 
 export const oracleOperationSchema = z.enum(['appraisal.read', 'progress.read', 'jobs.create']);
@@ -17,6 +12,12 @@ export const oracleOperationNames: Record<OracleOperation, string> = {
   'progress.read': 'Read Oracle progress, weekly counts, schedules, and Warden status',
   'jobs.create': 'Start an Oracle job for this project unless one is running',
 };
+
+export const oracleInputSchemas = {
+  'appraisal.read': z.strictObject({}),
+  'progress.read': z.strictObject({}),
+  'jobs.create': z.strictObject({}),
+} as const satisfies Record<OracleOperation, z.ZodObject>;
 
 const count = z.number().int().nonnegative();
 
@@ -39,17 +40,6 @@ export const oracleCorrectionSignalSchema = z.enum([
   'opener',
 ]);
 export type OracleCorrectionSignal = z.infer<typeof oracleCorrectionSignalSchema>;
-
-export const oraclePointerUsefulnessSchema = z.enum(['helpful', 'vague', 'misleading']);
-export type OraclePointerUsefulness = z.infer<typeof oraclePointerUsefulnessSchema>;
-
-export const oracleAgentResponseSchema = z.enum([
-  'followed',
-  'reasonably_rejected',
-  'ignored',
-  'misread',
-]);
-export type OracleAgentResponse = z.infer<typeof oracleAgentResponseSchema>;
 
 const oracleAppraisalCategorySummarySchema = z.object({
   regions: count,
@@ -82,18 +72,9 @@ export const oracleAppraisalSummarySchema = z.object({
     total: count,
     withChime: count,
     withoutChime: count,
-    byMissClass: z.object({
-      'knowledge-missing': count,
-      'knowledge-unrecognized': count,
-      'process-trigger-absent': count,
-      'region-too-broad': count,
-      'task-specific': count,
-    }),
+    byMissClass: z.record(oracleAppraiserMissClassSchema, count),
   }),
-  byCategory: z.object({
-    process: oracleAppraisalCategorySummarySchema,
-    knowledge: oracleAppraisalCategorySummarySchema,
-  }),
+  byCategory: z.record(oracleRegionCategorySchema, oracleAppraisalCategorySummarySchema),
 });
 export type OracleAppraisalSummary = z.infer<typeof oracleAppraisalSummarySchema>;
 
