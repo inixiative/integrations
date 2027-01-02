@@ -1,4 +1,6 @@
+import { declaredOperations } from '../../catalog/declaredOperations';
 import type { ProviderDefinition } from '../../contracts';
+import { oracleOperationNames, oracleOperationSchema, oracleResourceKind } from './contracts';
 
 export const oracleProvider: ProviderDefinition = {
   key: 'oracle',
@@ -7,5 +9,12 @@ export const oracleProvider: ProviderDefinition = {
   authMethods: [],
   integrationFamily: 'inixiative',
   inbound: true,
-  operations: [],
+  delivery: 'kingdom',
+  holderHandleKinds: [oracleResourceKind],
+  operations: declaredOperations(
+    oracleOperationNames,
+    oracleResourceKind,
+    [],
+    oracleOperationSchema.options,
+  ),
 };

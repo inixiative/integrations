@@ -49,7 +49,7 @@ Catalog and API reference for `@inixiative/integrations` (`v0.9.2`). Files are i
 | `render` | Hosting | `bearer` | none | none | Deployment platform bearer credential |
 | `archive` | Inbound app | `bearer` | `archiveLibrary` | `documents.read`, `documents.entries.read`, `documents.search`, `sessions.write`, `sessions.delete` | `inbound: true`; configured `{ url }` |
 | `foundry` | Inbound app | none | `conversation` | `thread.read`, `thread.prompt`, `thread.floor`, `prompt.resolve`, plus 7 held conversation permissions (`member.*`, `agent.*`) | `inbound: true`, `delivery: 'installationSocket'` |
-| `oracle` | Inbound app | none | none | none | `inbound: true`, `integrationFamily: 'inixiative'` |
+| `oracle` | Inbound app | none | `oracle` | `appraisal.read`, `progress.read`, `jobs.create` | `inbound: true`, `delivery: 'kingdom'`, `integrationFamily: 'inixiative'` |
 
 `src/catalog/providers.ts` exports 27 definitions total (the 26 public definitions above plus one additional `installationSocket` relayed provider in the `inixiative` family).
 
